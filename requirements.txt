@@ -1,3 +1,6 @@
+# Local/dev + QA dependency list. Vercel installs the runtime subset declared in
+# pyproject.toml (which deliberately omits WeasyPrint and the dev/QA tools).
+#
 # Core framework
 Django==5.2.1
 python-dotenv==1.0.1
@@ -7,6 +10,10 @@ psycopg[binary]==3.2.3
 
 # Media / images
 Pillow==10.4.0
+
+# Persistent media storage (Supabase Storage / S3-compatible)
+django-storages[s3]==1.14.6
+boto3==1.44.17
 
 # Cache / async
 redis==5.2.0
