@@ -45,4 +45,6 @@ celerybeat.pid
 .DS_Store
 Thumbs.db
 
-docs/
+docs/*
+IHMS_Project_Report.pdf
+projectreport.pdf
