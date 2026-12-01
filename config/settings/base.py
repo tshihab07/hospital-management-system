@@ -62,7 +62,7 @@ def env_list(key: str, default: str = "") -> list[str]:
 # ---------------------------------------------------------------------------
 SECRET_KEY = env("SECRET_KEY", "django-insecure-ihms-development-only-key")
 DEBUG = env_bool("DEBUG", False)
-ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,*.vercel.app")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
 
 # ---------------------------------------------------------------------------
@@ -327,8 +327,35 @@ CELERY_TIMEZONE = TIME_ZONE
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
-LOG_DIR = BASE_DIR / "logs"
-LOG_DIR.mkdir(exist_ok=True)
+# Vercel's deployment filesystem is read-only, so write logs to /tmp there. If
+# no writable directory is available, fall back to console-only logging rather
+# than failing at import time.
+_vercel = bool(os.environ.get("VERCEL"))
+LOG_DIR = Path(
+    env("LOG_DIR", "/tmp/ihms-logs" if _vercel else str(BASE_DIR / "logs"))
+)
+try:
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _file_logging = True
+except OSError:  # pragma: no cover - depends on the host filesystem
+    _file_logging = False
+
+_log_handlers = ["console"]
+_log_handler_config = {
+    "console": {
+        "class": "logging.StreamHandler",
+        "formatter": "simple",
+    },
+}
+if _file_logging:
+    _log_handlers.append("file")
+    _log_handler_config["file"] = {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": LOG_DIR / "ihms.log",
+        "maxBytes": 5 * 1024 * 1024,
+        "backupCount": 5,
+        "formatter": "verbose",
+    }
 
 LOGGING = {
     "version": 1,
@@ -340,27 +367,15 @@ LOGGING = {
         },
         "simple": {"format": "{levelname} {message}", "style": "{"},
     },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "simple",
-        },
-        "file": {
-            "class": "logging.handlers.RotatingFileHandler",
-            "filename": LOG_DIR / "ihms.log",
-            "maxBytes": 5 * 1024 * 1024,
-            "backupCount": 5,
-            "formatter": "verbose",
-        },
-    },
-    "root": {"handlers": ["console", "file"], "level": "INFO"},
+    "handlers": _log_handler_config,
+    "root": {"handlers": _log_handlers, "level": "INFO"},
     "loggers": {
         "django.security": {
             "level": "WARNING",
-            "handlers": ["console", "file"],
+            "handlers": _log_handlers,
             "propagate": False,
         },
-        "axes": {"level": "INFO", "handlers": ["console", "file"], "propagate": False},
+        "axes": {"level": "INFO", "handlers": _log_handlers, "propagate": False},
     },
 }
 
