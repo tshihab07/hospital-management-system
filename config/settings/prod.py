@@ -35,7 +35,7 @@ CSRF_COOKIE_SAMESITE = "Lax"
 if os.environ.get("VERCEL"):
     ALLOWED_HOSTS = list(ALLOWED_HOSTS)  # noqa: F405
     for host in (
-        "*.vercel.app",
+        ".vercel.app",
         env("VERCEL_URL"),
         env("VERCEL_PROJECT_PRODUCTION_URL"),
     ):
