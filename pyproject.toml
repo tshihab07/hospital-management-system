@@ -1,3 +1,33 @@
+# Runtime dependencies for the deployed app. Vercel's Python builder discovers
+# pyproject.toml first, so this list (not requirements.txt) is what gets installed
+# there. requirements.txt remains the local/dev list and adds QA tooling plus
+# WeasyPrint (PDF rendering needs native libraries that Vercel does not provide).
+[project]
+name = "ihms"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "Django==5.2.1",
+    "python-dotenv==1.0.1",
+    "psycopg[binary]==3.2.3",
+    "Pillow==10.4.0",
+    "redis==5.2.0",
+    "celery==5.4.0",
+    "django-axes==6.5.1",
+    "sentry-sdk==2.19.2",
+    "openpyxl==3.1.5",
+    "whitenoise==6.8.2",
+    "gunicorn==23.0.0",
+    "django-widget-tweaks==1.5.0",
+    "django-storages[s3]==1.14.6",
+    "boto3==1.44.17",
+]
+
+[tool.uv]
+# This is a Django application, not an installable package; only resolve and
+# install its dependencies.
+package = false
+
 [tool.black]
 line-length = 88
 target-version = ["py312"]
