@@ -93,7 +93,7 @@ def nav_url(url_name: str) -> str:
 
 @register.simple_tag(takes_context=True)
 def is_active_nav(context, url_name: str) -> bool:
-    """Return ``True`` when the current view matches ``url_name``'s namespace."""
+    """Return ``True`` when the current view matches ``url_name``."""
     request = context.get("request")
     if request is None or not url_name:
         return False
@@ -103,10 +103,7 @@ def is_active_nav(context, url_name: str) -> bool:
         match = resolve(request.path_info)
     except Exception:  # pragma: no cover - defensive
         return False
-    if match.view_name == url_name:
-        return True
-    namespace = url_name.split(":")[0]
-    return bool(match.namespace and match.namespace.startswith(namespace))
+    return match.view_name == url_name
 
 
 @register.inclusion_tag("components/status_badge.html")

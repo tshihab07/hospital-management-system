@@ -26,7 +26,7 @@
     <div class="relative" x-data="{ open: false }">
       <button type="button" @click="open = !open" @click.outside="open = false"
               class="flex items-center gap-2.5 rounded-xl py-1.5 pl-1.5 pr-2.5 transition hover:bg-muted dark:hover:bg-slate-800">
-        <span class="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-primary-500 to-clinical-600 text-xs font-semibold text-white shadow-sm">
+        <span class="grid h-8 w-8 place-items-center rounded-full bg-primary-600 text-xs font-semibold text-white shadow-sm">
           {{ request.user.initials }}
         </span>
         <span class="hidden text-left sm:block">

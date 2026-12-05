@@ -67,7 +67,7 @@
 @keyframes ihmsFadeUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -76,8 +76,30 @@
 }
 
 .ihms-animate-in {
+  animation: ihmsFadeUp 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Staggered card, section & table row entrance animations. */
+main article,
+main section {
+  animation: ihmsFadeUp 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+main article:nth-child(2),
+main section:nth-child(2) { animation-delay: 45ms; }
+main article:nth-child(3),
+main section:nth-child(3) { animation-delay: 90ms; }
+main article:nth-child(4),
+main section:nth-child(4) { animation-delay: 135ms; }
+
+main table tbody tr {
   animation: ihmsFadeUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+main table tbody tr:nth-child(1) { animation-delay: 20ms; }
+main table tbody tr:nth-child(2) { animation-delay: 40ms; }
+main table tbody tr:nth-child(3) { animation-delay: 60ms; }
+main table tbody tr:nth-child(4) { animation-delay: 80ms; }
+main table tbody tr:nth-child(5) { animation-delay: 100ms; }
+main table tbody tr:nth-child(n+6) { animation-delay: 120ms; }
 
 /* Consistent interactive polish for cards, buttons, and form controls. */
 .ihms-card {
@@ -149,7 +171,7 @@ main table tbody tr:hover {
   height: 3px;
   width: 0;
   z-index: 9999;
-  background: linear-gradient(90deg, #0d9488, #10b981, #2dd4bf);
+  background: var(--ihms-primary);
   transition: width 220ms ease, opacity 200ms ease;
   opacity: 0;
   pointer-events: none;
