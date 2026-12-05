@@ -15,7 +15,11 @@ def health(request):
 def root_redirect(request):
     """Send users to the control tower, portal or login from the site root."""
     if request.user.is_authenticated:
-        if getattr(request.user, "is_staff", False) or request.user.is_superuser:
+        if (
+            getattr(request.user, "is_staff", False)
+            or request.user.is_superuser
+            or (hasattr(request.user, "roles") and request.user.roles.exists())
+        ):
             return redirect("panel:home")
         if getattr(request.user, "patient_profile", None) is not None:
             return redirect("portal:dashboard")

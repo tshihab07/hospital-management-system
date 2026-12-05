@@ -10,7 +10,11 @@ from ..forms import LoginForm
 
 def post_login_url(user) -> str:
     """Return the appropriate landing URL for an authenticated user."""
-    if getattr(user, "is_staff", False) or getattr(user, "is_superuser", False):
+    if (
+        getattr(user, "is_staff", False)
+        or getattr(user, "is_superuser", False)
+        or (hasattr(user, "roles") and user.roles.exists())
+    ):
         return reverse("panel:home")
     if getattr(user, "patient_profile", None) is not None:
         return reverse("portal:dashboard")

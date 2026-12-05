@@ -47,7 +47,9 @@ class StaffRequiredMixin(LoginRequiredMixin):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and not (
-            request.user.is_staff or request.user.is_superuser
+            request.user.is_staff
+            or request.user.is_superuser
+            or (hasattr(request.user, "roles") and request.user.roles.exists())
         ):
             log_action(
                 AuditAction.DENIED,
