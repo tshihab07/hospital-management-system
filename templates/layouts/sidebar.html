@@ -1,37 +1,77 @@
 {% load static i18n ihms_tags %}
 <aside
-  class="fixed inset-y-0 left-0 z-40 flex w-[260px] -translate-x-full flex-col bg-primary-900 text-slate-300 transition-transform duration-200 lg:static lg:translate-x-0"
-  :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+  x-data="{ navQuery: '' }"
+  class="no-print fixed inset-y-0 left-0 z-40 flex flex-col border-r border-white/10 bg-gradient-to-b from-primary-950 via-primary-900 to-primary-950 text-slate-300 transition-all duration-200 ease-out lg:static"
+  :class="[
+    sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+    sidebarCollapsed ? 'w-[264px] lg:w-[74px]' : 'w-[264px]'
+  ]"
   aria-label="{% trans 'Main navigation' %}">
 
-  <div class="flex h-16 shrink-0 items-center gap-3 px-5">
-    <span class="grid h-9 w-9 place-items-center rounded-xl bg-primary-500 text-white">
-      <i data-lucide="cross" class="h-5 w-5"></i>
-    </span>
-    <div class="leading-tight">
-      <p class="font-display text-lg font-extrabold tracking-widest text-white">IHMS</p>
-      <p class="text-[10px] uppercase tracking-wider text-primary-200">{{ HOSPITAL_NAME }}</p>
-    </div>
+  <div class="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-4"
+       :class="sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''">
+    <a href="{% url 'panel:home' %}" class="flex items-center gap-3 overflow-hidden">
+      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary-400 to-clinical-500 text-white shadow-sm ring-1 ring-white/20">
+        <i data-lucide="cross" class="h-5 w-5"></i>
+      </span>
+      <div class="min-w-0 leading-tight" :class="sidebarCollapsed ? 'lg:hidden' : ''">
+        <p class="font-display text-lg font-extrabold tracking-widest text-white">IHMS</p>
+        <p class="truncate text-[10px] uppercase tracking-wider text-primary-200/80">{{ HOSPITAL_NAME }}</p>
+      </div>
+    </a>
+
+    <button type="button"
+            @click="toggleCollapse()"
+            class="ml-auto hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-primary-200/70 transition hover:bg-white/10 hover:text-white lg:grid"
+            :class="sidebarCollapsed ? 'lg:hidden' : ''"
+            title="{% trans 'Collapse sidebar' %}"
+            aria-label="{% trans 'Collapse sidebar' %}">
+      <i data-lucide="panel-left-close" class="h-4 w-4"></i>
+    </button>
+
     <button type="button" class="ml-auto text-slate-400 hover:text-white lg:hidden" @click="sidebarOpen = false" aria-label="{% trans 'Close menu' %}">
       <i data-lucide="x" class="h-5 w-5"></i>
     </button>
   </div>
 
-  <nav class="ihms-scroll flex-1 space-y-5 overflow-y-auto px-3 pb-6">
+  {# Quick filter inside expanded sidebar #}
+  <div class="px-3 pt-3" :class="sidebarCollapsed ? 'lg:hidden' : ''">
+    <div class="relative">
+      <i data-lucide="filter" class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-200/50"></i>
+      <input type="search" x-model="navQuery" placeholder="{% trans 'Jump to module…' %}"
+             class="h-8 w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-2.5 text-xs text-white placeholder:text-primary-200/50 focus:border-primary-400 focus:bg-white/10 focus:outline-none">
+    </div>
+  </div>
+
+  <nav class="ihms-scroll flex-1 space-y-2 overflow-y-auto px-2.5 py-3">
     {% for section in nav_sections %}
-    <div>
-      <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-primary-200/70">
-        {% trans section.label %}
-      </p>
-      <ul class="space-y-0.5">
+    <div x-data="{ open: true }" class="rounded-xl">
+      <button type="button"
+              @click="open = !open"
+              :class="sidebarCollapsed ? 'lg:hidden' : ''"
+              x-show="!navQuery.trim()"
+              class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary-200/65 transition hover:text-white">
+        <span class="truncate">{% trans section.label %}</span>
+        <i data-lucide="chevron-down"
+           class="h-3.5 w-3.5 shrink-0 transition-transform duration-200"
+           :class="open ? 'rotate-0' : '-rotate-90'"></i>
+      </button>
+
+      <ul class="mt-0.5 space-y-0.5"
+          x-show="sidebarCollapsed || navQuery.trim() !== '' || open"
+          x-transition:enter="transition ease-out duration-150"
+          x-transition:enter-start="opacity-0 -translate-y-1"
+          x-transition:enter-end="opacity-100 translate-y-0">
         {% for item in section.items %}
         {% is_active_nav item.url as active_item %}
-        <li>
+        <li x-show="!navQuery.trim() || '{{ item.label|escapejs }}'.toLowerCase().includes(navQuery.trim().toLowerCase()) || '{{ section.label|escapejs }}'.toLowerCase().includes(navQuery.trim().toLowerCase())">
           <a href="{% nav_url item.url %}"
-             class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors
-                    {% if active_item %}bg-primary-500/90 text-white{% else %}text-slate-300 hover:bg-white/5 hover:text-white{% endif %}">
-            <i data-lucide="{{ item.icon }}" class="h-[18px] w-[18px] shrink-0"></i>
-            <span class="truncate">{% trans item.label %}</span>
+             title="{% trans item.label %}"
+             class="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150
+                    {% if active_item %}bg-gradient-to-r from-primary-500 to-clinical-600 text-white shadow-sm ring-1 ring-white/15{% else %}text-slate-300/90 hover:bg-white/10 hover:text-white{% endif %}"
+             :class="sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''">
+            <i data-lucide="{{ item.icon }}" class="h-[18px] w-[18px] shrink-0 transition-transform duration-150 group-hover:scale-105"></i>
+            <span class="truncate" :class="sidebarCollapsed ? 'lg:hidden' : ''">{% trans item.label %}</span>
           </a>
         </li>
         {% endfor %}
@@ -40,7 +80,18 @@
     {% endfor %}
   </nav>
 
-  <div class="border-t border-white/10 px-4 py-3 text-[11px] text-primary-200/60">
-    <p class="tabular">v1.0 · BST (UTC+6)</p>
+  <div class="border-t border-white/10 px-3 py-3 text-[11px] text-primary-200/60">
+    <div class="flex items-center justify-between gap-2" :class="sidebarCollapsed ? 'lg:justify-center' : ''">
+      <p class="tabular truncate" :class="sidebarCollapsed ? 'lg:hidden' : ''">v1.0 · BST (UTC+6)</p>
+      <button type="button"
+              @click="toggleCollapse()"
+              x-show="sidebarCollapsed"
+              class="hidden h-8 w-8 place-items-center rounded-lg text-primary-200/70 transition hover:bg-white/10 hover:text-white lg:grid"
+              title="{% trans 'Expand sidebar' %}"
+              aria-label="{% trans 'Expand sidebar' %}"
+              style="display:none">
+        <i data-lucide="panel-left-open" class="h-4 w-4"></i>
+      </button>
+    </div>
   </div>
 </aside>

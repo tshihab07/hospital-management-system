@@ -3,7 +3,9 @@
  *
  * Responsibilities:
  *  - dark-mode toggle (persisted in a cookie)
- *  - HTMX CSRF + global loading ergonomics
+ *  - HTMX CSRF, top progress bar & global loading ergonomics
+ *  - Keyboard shortcuts (Cmd/Ctrl+K global search)
+ *  - Auto-submit discrete filter controls (selects / dates in GET filter forms)
  *  - Alpine.js store/component registration
  *  - small helpers (toasts, chart defaults)
  *
@@ -50,11 +52,53 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    // HTMX: send CSRF header and surface server errors.
+    const progressBar = document.getElementById("ihms-progress-bar");
+
+    // Global Cmd/Ctrl+K shortcut to focus search.
+    document.addEventListener("keydown", function (event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        const search = document.getElementById("global-search");
+        if (search) {
+          event.preventDefault();
+          search.focus();
+          search.select();
+        }
+      }
+    });
+
+    // Auto-submit discrete filter controls (selects & date inputs) in GET filter forms.
+    document.querySelectorAll('main form[method="get"]:not([data-no-auto-submit])').forEach(function (form) {
+      form.querySelectorAll('select, input[type="date"]').forEach(function (control) {
+        control.addEventListener("change", function () {
+          if (form.requestSubmit) {
+            form.requestSubmit();
+          } else {
+            form.submit();
+          }
+        });
+      });
+    });
+
+    // HTMX: send CSRF header, show progress bar, and surface server errors.
     if (window.htmx) {
       document.body.addEventListener("htmx:configRequest", function (event) {
         const token = window.IHMS.csrfToken();
         if (token) event.detail.headers["X-CSRFToken"] = token;
+      });
+      document.body.addEventListener("htmx:beforeRequest", function () {
+        if (progressBar) {
+          progressBar.classList.remove("is-done");
+          progressBar.classList.add("is-active");
+        }
+      });
+      document.body.addEventListener("htmx:afterRequest", function () {
+        if (progressBar) {
+          progressBar.classList.remove("is-active");
+          progressBar.classList.add("is-done");
+          setTimeout(function () {
+            progressBar.classList.remove("is-done");
+          }, 250);
+        }
       });
       document.body.addEventListener("htmx:responseError", function (event) {
         const status = event.detail.xhr.status;
@@ -90,11 +134,11 @@
       remove(id) {
         this.items = this.items.filter((t) => t.id !== id);
       },
-   }));
+    }));
   });
 
   window.ihmsChartDefaults = {
     fontFamily: "Inter, 'Noto Sans Bengali', sans-serif",
-    palette: ["#4F46E5", "#14B8A6", "#F59E0B", "#EF4444", "#8B5CF6"],
+    palette: ["#0D9488", "#10B981", "#0284C7", "#D97706", "#DC2626"],
   };
 })();

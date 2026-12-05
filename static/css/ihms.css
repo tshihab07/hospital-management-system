@@ -1,33 +1,38 @@
 /*
- * IHMS — minimal global stylesheet.
+ * IHMS — Global design system stylesheet ("Clinical Teal & Emerald").
  *
- * This file only defines CSS custom properties for the "Clinical Indigo"
- * design system and a handful of cross-cutting utilities (tabular numbers,
- * scrollbars, focus rings). Component styling lives in Tailwind utility
- * classes inside templates. No ad-hoc colours are defined here.
+ * Provides CSS custom properties, consistent table/form/button/card polish,
+ * smooth micro-animations, HTMX loading states, and print rules across
+ * light and dark themes.
  */
 
 :root {
-  --ihms-primary: #4f46e5;
-  --ihms-primary-600: #4338ca;
-  --ihms-teal: #14b8a6;
+  --ihms-primary: #0d9488;
+  --ihms-primary-600: #0f766e;
+  --ihms-primary-soft: rgba(13, 148, 136, 0.12);
+  --ihms-teal: #10b981;
   --ihms-bg-page: #f8fafc;
   --ihms-bg-surface: #ffffff;
   --ihms-bg-muted: #f1f5f9;
   --ihms-border: #e2e8f0;
   --ihms-text: #0f172a;
-  --ihms-text-muted: #94a3b8;
+  --ihms-text-muted: #64748b;
+  --ihms-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --ihms-shadow-hover: 0 10px 24px -6px rgba(13, 148, 136, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
 }
 
 [data-theme="dark"] {
-  --ihms-bg-page: #0b1220;
-  --ihms-bg-surface: #111827;
+  --ihms-bg-page: #09111a;
+  --ihms-bg-surface: #0f172a;
   --ihms-bg-muted: #1e293b;
-  --ihms-border: #334155;
+  --ihms-border: #1e293b;
   --ihms-text: #f1f5f9;
   --ihms-text-muted: #94a3b8;
-  --ihms-primary: #818cf8;
-  --ihms-teal: #2dd4bf;
+  --ihms-primary: #2dd4bf;
+  --ihms-primary-600: #14b8a6;
+  --ihms-primary-soft: rgba(45, 212, 191, 0.14);
+  --ihms-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --ihms-shadow-hover: 0 12px 28px -6px rgba(0, 0, 0, 0.45);
 }
 
 /* Accessible, always-visible focus ring (WCAG 2.1 AA). */
@@ -36,30 +41,137 @@
   outline-offset: 2px;
 }
 
-/* Tabular figures for money, ids and dosages (RULES §5.1.5). */
+/* Tabular figures for money, IDs, and dosages. */
 .tabular {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
 
-/* Thin, unobtrusive scrollbars for data-dense tables. */
+/* Smooth scrollbars for sidebar & data-dense tables. */
 .ihms-scroll::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
+  height: 6px;
+  width: 6px;
+}
+.ihms-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 .ihms-scroll::-webkit-scrollbar-thumb {
-  background: var(--ihms-border);
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
+.ihms-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
 
-/* Respect reduced motion preferences. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    transition-duration: 0.001ms !important;
+/* Page & element entrance animations. */
+@keyframes ihmsFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ihms-animate-in {
+  animation: ihmsFadeUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Consistent interactive polish for cards, buttons, and form controls. */
+.ihms-card {
+  background: var(--ihms-bg-surface);
+  border: 1px solid var(--ihms-border);
+  border-radius: 1rem;
+  box-shadow: var(--ihms-shadow-card);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 180ms ease;
+}
+.ihms-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ihms-shadow-hover);
+  border-color: rgba(13, 148, 136, 0.35);
+}
+
+main button,
+main a[class*="rounded-"],
+main input,
+main select,
+main textarea {
+  transition: background-color 150ms ease,
+              border-color 150ms ease,
+              color 150ms ease,
+              box-shadow 150ms ease,
+              transform 120ms ease;
+}
+
+main button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Consistent focus & dark-mode polish for standard inputs/selects/textareas. */
+main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):focus,
+main select:focus,
+main textarea:focus {
+  border-color: var(--ihms-primary) !important;
+  box-shadow: 0 0 0 3px var(--ihms-primary-soft) !important;
+  outline: none;
+}
+
+/* Consistent table polish across all modules. */
+main table {
+  border-collapse: collapse;
+}
+main table thead th {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ihms-text-muted);
+}
+main table tbody tr {
+  transition: background-color 140ms ease;
+}
+main table tbody tr:hover {
+  background-color: rgba(13, 148, 136, 0.04);
+}
+[data-theme="dark"] main table tbody tr:hover {
+  background-color: rgba(45, 212, 191, 0.06);
+}
+
+/* Global HTMX top progress bar & loading feedback. */
+#ihms-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  z-index: 9999;
+  background: linear-gradient(90deg, #0d9488, #10b981, #2dd4bf);
+  transition: width 220ms ease, opacity 200ms ease;
+  opacity: 0;
+  pointer-events: none;
+}
+#ihms-progress-bar.is-active {
+  opacity: 1;
+  width: 78%;
+}
+#ihms-progress-bar.is-done {
+  opacity: 0;
+  width: 100%;
+}
+
+.htmx-request {
+  cursor: progress;
+}
+.htmx-indicator {
+  display: none;
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: inline-flex;
 }
 
 /* Skeleton shimmer used for loading states. */
@@ -80,4 +192,33 @@
     transparent
   );
   animation: shimmer 1.5s infinite;
+}
+
+/* Respect reduced motion preferences. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Print ergonomics for browser-printed pages. */
+@media print {
+  aside,
+  header,
+  footer,
+  nav[aria-label="Breadcrumb"],
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
 }

@@ -1,7 +1,6 @@
 /*
- * IHMS — Tailwind design tokens ("Clinical Indigo").
+ * IHMS — Tailwind design tokens ("Clinical Teal & Emerald").
  * Loaded after the Tailwind Play CDN so tokens are available globally.
- * Source of truth: docs/DESIGN.md §2, §3.
  */
 tailwind.config = {
   darkMode: ["class", '[data-theme="dark"]'],
@@ -9,34 +8,37 @@ tailwind.config = {
     extend: {
       colors: {
         primary: {
-          50: "#EEF2FF",
-          100: "#E0E7FF",
-          200: "#C7D2FE",
-          400: "#818CF8",
-          500: "#4F46E5",
-          600: "#4338CA",
-          700: "#3730A3",
-          900: "#1E1B4B",
-        },
-        clinical: {
           50: "#F0FDFA",
           100: "#CCFBF1",
+          200: "#99F6E4",
+          300: "#5EEAD4",
           400: "#2DD4BF",
-          500: "#14B8A6",
-          600: "#0D9488",
+          500: "#0D9488",
+          600: "#0F766E",
+          700: "#115E59",
+          800: "#134E4A",
+          900: "#0B2E2C",
+          950: "#051B1A",
+        },
+        clinical: {
+          50: "#ECFDF5",
+          100: "#D1FAE5",
+          400: "#34D399",
+          500: "#10B981",
+          600: "#059669",
         },
         surface: "#FFFFFF",
         page: "#F8FAFC",
         muted: "#F1F5F9",
         dept: {
-          opd: "#6366F1",
-          ipd: "#8B5CF6",
+          opd: "#0D9488",
+          ipd: "#0284C7",
           icu: "#DC2626",
-          emergency: "#F97316",
-          lab: "#06B6D4",
-          pharmacy: "#22C55E",
-          billing: "#EAB308",
-          ot: "#EC4899",
+          emergency: "#EA580C",
+          lab: "#0891B2",
+          pharmacy: "#10B981",
+          billing: "#D97706",
+          ot: "#7C3AED",
         },
       },
       fontFamily: {
@@ -50,24 +52,24 @@ tailwind.config = {
       },
       boxShadow: {
         sm: "0 1px 2px rgba(15,23,42,0.04)",
-        md: "0 4px 12px rgba(15,23,42,0.06)",
-        lg: "0 12px 32px rgba(15,23,42,0.10)",
+        md: "0 4px 14px -2px rgba(15,23,42,0.07), 0 2px 6px -2px rgba(15,23,42,0.04)",
+        lg: "0 14px 34px -4px rgba(15,23,42,0.10), 0 4px 12px -4px rgba(15,23,42,0.05)",
       },
       keyframes: {
         "fade-up": {
-          "0%": { opacity: "0", transform: "translateY(4px)" },
+          "0%": { opacity: "0", transform: "translateY(6px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
         pulseDot: {
-          "0%,100%": { opacity: "1" },
-          "50%": { opacity: "0.35" },
+          "0%,100%": { opacity: "1", transform: "scale(1)" },
+          "50%": { opacity: "0.4", transform: "scale(0.85)" },
         },
       },
       animation: {
-        "fade-up": "fade-up 150ms ease-out",
+        "fade-up": "fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both",
         shimmer: "shimmer 1.5s infinite",
         "pulse-dot": "pulseDot 1.6s ease-in-out infinite",
       },
