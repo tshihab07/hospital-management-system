@@ -173,6 +173,10 @@ class UserCreateForm(forms.ModelForm):
             "roles": forms.SelectMultiple(attrs={"class": INPUT_CLASSES, "size": 8}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["is_staff"].initial = True
+
     def clean_password2(self) -> str:
         p1 = self.cleaned_data.get("password1")
         p2 = self.cleaned_data.get("password2")
@@ -209,6 +213,10 @@ class UserUpdateForm(forms.ModelForm):
             "designation": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "roles": forms.SelectMultiple(attrs={"class": INPUT_CLASSES, "size": 8}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["is_staff"].initial = True
 
 
 class AdminSetPasswordForm(forms.Form):

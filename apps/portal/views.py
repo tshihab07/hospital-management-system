@@ -200,6 +200,15 @@ class PortalLoginView(LoginView):
     redirect_authenticated_user = False
 
     def get_success_url(self):
+        user = self.request.user
+        if selectors.patient_for(user) is not None:
+            return reverse("portal:dashboard")
+        if (
+            getattr(user, "is_staff", False)
+            or getattr(user, "is_superuser", False)
+            or (hasattr(user, "roles") and user.roles.exists())
+        ):
+            return reverse("panel:home")
         return reverse("portal:dashboard")
 
     def form_valid(self, form):
