@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
 
 
 def health(request):
@@ -18,13 +19,20 @@ def root_redirect(request):
             return redirect("panel:home")
         if getattr(request.user, "patient_profile", None) is not None:
             return redirect("portal:dashboard")
-        return redirect("panel:home")
+        return redirect("accounts:profile")
     return redirect("accounts:login")
 
 
 def handler403(request, exception=None):
     """Render the 403 page with a friendly message."""
-    return render(request, "errors/403.html", status=403)
+    context = {}
+    if getattr(request, "axes_locked_out", False) or (
+        exception is not None and "AxesBackend" in str(exception)
+    ):
+        context["detail"] = _(
+            "Too many failed login attempts. Please wait a while and try again."
+        )
+    return render(request, "errors/403.html", context, status=403)
 
 
 def handler404(request, exception=None):

@@ -3,4 +3,4 @@
 {% block title %}{% trans "Access denied" %}{% endblock %}
 {% block code %}403{% endblock %}
 {% block heading %}{% trans "Access denied" %}{% endblock %}
-{% block detail %}{% trans "You do not have permission to view this page. Contact your administrator if you believe this is a mistake." %}{% endblock %}
+{% block detail %}{% if detail %}{{ detail }}{% else %}{% trans "You do not have permission to view this page. Contact your administrator if you believe this is a mistake." %}{% endif %}{% endblock %}
