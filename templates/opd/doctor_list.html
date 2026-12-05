@@ -9,15 +9,20 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <div>
-    <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Doctors" %}</h1>
-    <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Doctor master, consultation fees and weekly availability." %}</p>
+<div class="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex items-center gap-4">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-50 text-primary-600 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+      <i data-lucide="stethoscope" class="h-6 w-6"></i>
+    </span>
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Doctors" %}</h1>
+      <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Doctor master, consultation fees and weekly availability." %}</p>
+    </div>
   </div>
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2">
     {% has_perm request.user "opd.add_doctor" as can_add %}
     {% if can_add %}
-    <a href="{% url 'opd:doctor_create' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
+    <a href="{% url 'opd:doctor_create' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
       <i data-lucide="plus" class="h-4 w-4"></i> {% trans "Add doctor" %}
     </a>
     {% endif %}
@@ -26,63 +31,156 @@
 {% endblock %}
 
 {% block content %}
-<section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
-  <form method="get" class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
-    <div class="min-w-[240px] flex-1">
-      <div class="mb-0">
-        <label for="q" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">{% trans "Search" %}</label>
-        <input type="text" name="q" id="q" value="{{ search }}" placeholder="{% trans 'Name, BMDC or specialization' %}" class="h-11 w-full rounded-[10px] border border-slate-200 bg-transparent px-3 text-sm text-slate-700 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:text-slate-200">
-      </div>
-    </div>
-    <button type="submit" class="inline-flex h-11 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
-      <i data-lucide="search" class="h-4 w-4"></i> {% trans "Search" %}
-    </button>
-    <a href="{% url 'opd:doctor_list' %}" class="inline-flex h-11 items-center rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300">{% trans "Reset" %}</a>
-  </form>
+<div class="space-y-6">
 
-  {% if doctors %}
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
-        <tr>
-          <th class="px-4 py-3 font-medium">{% trans "Name" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Specialization" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "BMDC" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Fee" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Status" %}</th>
-          <th class="px-4 py-3 text-right font-medium">{% trans "Actions" %}</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+  {# KPI summary #}
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Active doctors" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.total }}</p>
+        </div>
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="stethoscope" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Available for appointments" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Departments" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.departments }}</p>
+        </div>
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="building-2" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Clinical departments represented" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Avg. consultation fee" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{% if stats.avg_fee %}৳{{ stats.avg_fee|floatformat:0 }}{% else %}—{% endif %}</p>
+        </div>
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i data-lucide="wallet" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Across active doctors" %}</p>
+    </div>
+  </div>
+
+  <section class="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+      <div class="flex items-center gap-2.5">
+        <span class="grid h-7 w-7 place-items-center rounded-lg bg-muted text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+          <i data-lucide="search" class="h-3.5 w-3.5"></i>
+        </span>
+        <div>
+          <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{% trans "Doctor directory" %}</p>
+          <p class="text-xs text-slate-400">{% trans "Search by name, BMDC number or specialization." %}</p>
+        </div>
+      </div>
+      {% if page_obj %}<p class="text-xs text-slate-400">{% blocktrans count count=page_obj.paginator.count %}{{ count }} doctor{% plural %}{{ count }} doctors{% endblocktrans %}</p>{% endif %}
+    </div>
+
+    <form method="get" class="flex flex-wrap items-end gap-3 bg-slate-50/60 p-4 dark:bg-slate-950/20">
+      <div class="min-w-[240px] flex-1">
+        <label for="q" class="mb-1.5 block text-[13px] font-semibold text-slate-700 dark:text-slate-200">{% trans "Search" %}</label>
+        <div class="relative">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input type="text" name="q" id="q" value="{{ search }}" placeholder="{% trans 'Name, BMDC or specialization' %}" class="h-11 w-full rounded-[10px] border border-slate-200 bg-page pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+        </div>
+      </div>
+      <button type="submit" class="inline-flex h-11 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
+        <i data-lucide="search" class="h-4 w-4"></i> {% trans "Search" %}
+      </button>
+      <a href="{% url 'opd:doctor_list' %}" class="inline-flex h-11 items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 transition hover:bg-muted dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+        <i data-lucide="rotate-ccw" class="h-4 w-4"></i> {% trans "Reset" %}
+      </a>
+    </form>
+
+    {% if doctors %}
+    <div class="border-t border-slate-100 p-4 dark:border-slate-800">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {% trans "General practice" as general_practice %}
         {% for doctor in doctors %}
-        <tr class="hover:bg-muted/60 dark:hover:bg-slate-800/60">
-          <td class="px-4 py-3">
-            <p class="font-medium text-slate-700 dark:text-slate-200">{{ doctor.name_en }}</p>
-            <p class="text-xs text-slate-400">{{ doctor.qualification|default:"" }}</p>
-          </td>
-          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ doctor.specialization|default:"—" }}</td>
-          <td class="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">{{ doctor.bmdc_no|default:"—" }}</td>
-          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">৳{{ doctor.consultation_fee }}</td>
-          <td class="px-4 py-3">
+        <article class="group flex h-full flex-col rounded-2xl border border-slate-200 bg-page/40 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:bg-surface hover:shadow-md dark:border-slate-800 dark:bg-slate-950/20 dark:hover:border-primary-800 dark:hover:bg-slate-900">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary-500 to-clinical-500 font-display text-base font-bold text-white shadow-sm">{{ doctor.name_en|slice:":1"|upper }}</span>
+              <div class="min-w-0">
+                <h3 class="truncate font-display text-base font-semibold text-slate-800 dark:text-slate-100">{{ doctor.name_en }}</h3>
+                <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ doctor.specialization|default:general_practice }}</p>
+                {% if doctor.qualification %}<p class="mt-0.5 truncate text-[11px] text-slate-400">{{ doctor.qualification }}</p>{% endif %}
+              </div>
+            </div>
             {% if doctor.is_active %}{% trans "Active" as active_label %}{% status_badge active_label "success" %}{% else %}{% trans "Inactive" as inactive_label %}{% status_badge inactive_label "neutral" %}{% endif %}
-          </td>
-          <td class="px-4 py-3 text-right">
+          </div>
+
+          <dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-surface px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+            <div class="min-w-0">
+              <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Department" %}</dt>
+              <dd class="mt-0.5 flex items-center gap-1.5 truncate font-medium text-slate-600 dark:text-slate-300">
+                <i data-lucide="building-2" class="h-3.5 w-3.5 shrink-0 text-slate-400"></i>
+                {{ doctor.department.name|default:"—" }}
+              </dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{% trans "BMDC" %}</dt>
+              <dd class="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <i data-lucide="badge-check" class="h-3.5 w-3.5 shrink-0 text-slate-400"></i>
+                {{ doctor.bmdc_no|default:"—" }}
+              </dd>
+            </div>
+          </dl>
+
+          <div class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-primary-50/70 px-3 py-2.5 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:ring-primary-500/20">
+            <div>
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-primary-700/70 dark:text-primary-300/70">{% trans "Consultation" %}</p>
+              <p class="mt-0.5 font-display text-lg font-bold tabular text-primary-800 dark:text-primary-200">৳{{ doctor.consultation_fee|floatformat:0 }}</p>
+            </div>
+            <div class="border-l border-primary-200/70 pl-3 dark:border-primary-500/20">
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-primary-700/70 dark:text-primary-300/70">{% trans "Follow-up" %}</p>
+              <p class="mt-0.5 font-display text-lg font-bold tabular text-primary-800 dark:text-primary-200">৳{{ doctor.followup_fee|floatformat:0 }}</p>
+            </div>
+          </div>
+
+          <div class="mt-auto flex items-center justify-between gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+            <div class="flex min-w-0 items-center gap-3 text-[11px] text-slate-400">
+              {% if doctor.phone %}<span class="inline-flex items-center gap-1"><i data-lucide="phone" class="h-3 w-3"></i>{{ doctor.phone }}</span>{% endif %}
+              {% if doctor.email %}<span class="hidden min-w-0 items-center gap-1 sm:inline-flex"><i data-lucide="mail" class="h-3 w-3 shrink-0"></i><span class="truncate">{{ doctor.email }}</span></span>{% endif %}
+            </div>
             {% has_perm request.user "opd.change_doctor" as can_change %}
             {% if can_change %}
-            <a href="{% url 'opd:doctor_update' doctor.pk %}" class="ml-1 text-slate-400 hover:text-primary-600" title="{% trans 'Edit' %}"><i data-lucide="pencil" class="h-4 w-4"></i></a>
-            <a href="{% url 'opd:doctor_availability' doctor.pk %}" class="ml-1 text-slate-400 hover:text-primary-600" title="{% trans 'Availability' %}"><i data-lucide="calendar-clock" class="h-4 w-4"></i></a>
+            <div class="flex shrink-0 items-center gap-1">
+              <a href="{% url 'opd:doctor_update' doctor.pk %}" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-500/10 dark:hover:text-primary-300" title="{% trans 'Edit doctor' %}">
+                <i data-lucide="pencil" class="h-4 w-4"></i>
+              </a>
+              <a href="{% url 'opd:doctor_availability' doctor.pk %}" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-500/10 dark:hover:text-primary-300" title="{% trans 'Weekly availability' %}">
+                <i data-lucide="calendar-clock" class="h-4 w-4"></i>
+              </a>
+            </div>
             {% endif %}
-          </td>
-        </tr>
+          </div>
+        </article>
         {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <div class="p-4">{% include "components/pagination.html" %}</div>
-  {% else %}
-  <div class="p-6">
-    {% include "components/empty_state.html" with icon="stethoscope" title="No doctors found" message="Add a doctor to start booking appointments." %}
-  </div>
-  {% endif %}
-</section>
+      </div>
+    </div>
+    {% if is_paginated %}
+    <div class="border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+      {% include "components/pagination.html" %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="p-6">
+      {% has_perm request.user "opd.add_doctor" as can_add_doctor %}
+      {% if can_add_doctor %}
+      {% url 'opd:doctor_create' as add_doctor_url %}
+      {% include "components/empty_state.html" with icon="stethoscope" title="No doctors found" message="Adjust your search or add a doctor to start booking appointments." action_url=add_doctor_url action_label="Add doctor" action_icon="plus" %}
+      {% else %}
+      {% include "components/empty_state.html" with icon="stethoscope" title="No doctors found" message="Adjust your search to find a doctor." %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+</div>
 {% endblock %}

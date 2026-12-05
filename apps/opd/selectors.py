@@ -11,7 +11,7 @@ from .models import Appointment, AppointmentStatus, AvailabilitySlot, Doctor
 
 
 def doctor_list(*, search: str = "", active_only: bool = True):
-    qs = Doctor.objects.all()
+    qs = Doctor.objects.select_related("department").all()
     if active_only:
         qs = qs.filter(is_active=True)
     if search:

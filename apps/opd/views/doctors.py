@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Avg, Count
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import CreateView, ListView, UpdateView, View
@@ -29,6 +30,11 @@ class DoctorListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListVi
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Doctors")
         context["search"] = self.search
+        context["stats"] = Doctor.objects.filter(is_active=True).aggregate(
+            total=Count("id"),
+            departments=Count("department", distinct=True),
+            avg_fee=Avg("consultation_fee"),
+        )
         return context
 
 

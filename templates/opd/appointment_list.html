@@ -9,19 +9,27 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <div>
-    <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Appointments" %}</h1>
-    <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{{ appt_date|date:"D, d M Y" }}</p>
+<div class="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex items-center gap-4">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-50 text-primary-600 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+      <i data-lucide="calendar-check" class="h-6 w-6"></i>
+    </span>
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Appointments" %}</h1>
+      <p class="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+        <i data-lucide="calendar-days" class="h-3.5 w-3.5"></i>
+        {{ appt_date|date:"l, d F Y" }}
+      </p>
+    </div>
   </div>
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2">
     {% has_perm request.user "opd.add_appointment" as can_add %}
     {% if can_add %}
-    <a href="{% url 'opd:appointment_book' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
+    <a href="{% url 'opd:appointment_book' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
       <i data-lucide="calendar-plus" class="h-4 w-4"></i> {% trans "Book appointment" %}
     </a>
     {% endif %}
-    <a href="{% url 'opd:queue' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300">
+    <a href="{% url 'opd:queue' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm font-medium text-slate-600 transition hover:bg-muted dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
       <i data-lucide="list-ordered" class="h-4 w-4"></i> {% trans "Queue" %}
     </a>
   </div>
@@ -29,63 +37,170 @@
 {% endblock %}
 
 {% block content %}
-<section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
-  <form method="get" class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
-    <div class="w-40">{% include "components/form_field.html" with field=filter_form.appt_date wrapper_class="mb-0" %}</div>
-    <div class="w-48">{% include "components/form_field.html" with field=filter_form.doctor wrapper_class="mb-0" %}</div>
-    <div class="w-40">{% include "components/form_field.html" with field=filter_form.status wrapper_class="mb-0" %}</div>
-    <div class="min-w-[200px] flex-1">{% include "components/form_field.html" with field=filter_form.q wrapper_class="mb-0" %}</div>
-    <button type="submit" class="inline-flex h-[42px] items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
-      <i data-lucide="search" class="h-4 w-4"></i> {% trans "Filter" %}
-    </button>
-    <a href="{% url 'opd:appointment_list' %}" class="inline-flex h-[42px] items-center rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300">{% trans "Reset" %}</a>
-  </form>
+<div class="space-y-6">
 
-  {% if appointments %}
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
-        <tr>
-          <th class="px-4 py-3 font-medium">{% trans "Token" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Time" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Patient" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Doctor" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Type" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Status" %}</th>
-          <th class="px-4 py-3 text-right font-medium">{% trans "Actions" %}</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-        {% for appt in appointments %}
-        <tr class="hover:bg-muted/60 dark:hover:bg-slate-800/60">
-          <td class="px-4 py-3 font-mono font-medium text-slate-700 dark:text-slate-200">#{{ appt.token_no }}</td>
-          <td class="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">{% if appt.slot %}{{ appt.slot.start_time|time:"H:i" }}–{{ appt.slot.end_time|time:"H:i" }}{% elif appt.slot_time %}{{ appt.slot_time|time:"H:i" }}{% else %}—{% endif %}</td>
-          <td class="px-4 py-3">
-            <a href="{% url 'patients:detail' appt.patient.pk %}" class="font-medium text-slate-700 hover:text-primary-600 dark:text-slate-200">{{ appt.patient.display_name }}</a>
-            <p class="font-mono text-xs text-slate-400">{{ appt.patient.uhid }}</p>
-          </td>
-          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ appt.doctor.name_en }}</td>
-          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ appt.get_visit_type_display }}</td>
-          <td class="px-4 py-3">
-            {% if appt.status == "completed" %}{% status_badge appt.get_status_display "success" %}
-            {% elif appt.status == "cancelled" %}{% status_badge appt.get_status_display "danger" %}
-            {% elif appt.status == "no_show" %}{% status_badge appt.get_status_display "warning" %}
-            {% elif appt.status == "in_consultation" %}{% status_badge appt.get_status_display "critical" %}
-            {% else %}{% status_badge appt.get_status_display "info" %}{% endif %}
-          </td>
-          <td class="px-4 py-3 text-right">
-            <a href="{% url 'opd:appointment_detail' appt.pk %}" class="ml-1 text-slate-400 hover:text-primary-600" title="{% trans 'View' %}"><i data-lucide="eye" class="h-4 w-4"></i></a>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {# KPI summary #}
+  <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Total" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.total }}</p>
+        </div>
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="calendar-check" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Scheduled for this day" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Scheduled" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.scheduled }}</p>
+        </div>
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="clock" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Awaiting arrival" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Arrived" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.arrived }}</p>
+        </div>
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><i data-lucide="user-check" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Checked in, waiting" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "In consultation" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.in_consultation }}</p>
+        </div>
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300"><i data-lucide="stethoscope" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "With a doctor now" %}</p>
+    </div>
+    <div class="col-span-2 rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:col-span-1">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Completed" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.completed }}</p>
+        </div>
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i data-lucide="check-circle-2" class="h-4 w-4"></i></span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Consultations finished" %}</p>
+    </div>
   </div>
-  <div class="p-4">{% include "components/pagination.html" %}</div>
-  {% else %}
-  <div class="p-6">
-    {% include "components/empty_state.html" with icon="calendar" title="No appointments" message="Book an appointment for this day." %}
-  </div>
-  {% endif %}
-</section>
+
+  <section class="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+      <span class="grid h-7 w-7 place-items-center rounded-lg bg-muted text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+        <i data-lucide="list-filter" class="h-3.5 w-3.5"></i>
+      </span>
+      <div>
+        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{% trans "Filter appointments" %}</p>
+        <p class="text-xs text-slate-400">{% trans "Narrow the list by date, doctor, status or patient." %}</p>
+      </div>
+    </div>
+
+    <form method="get" class="flex flex-wrap items-end gap-3 bg-slate-50/60 p-4 dark:bg-slate-950/20">
+      <div class="w-full sm:w-40">{% include "components/form_field.html" with field=filter_form.appt_date wrapper_class="mb-0" %}</div>
+      <div class="w-full sm:w-48">{% include "components/form_field.html" with field=filter_form.doctor wrapper_class="mb-0" %}</div>
+      <div class="w-full sm:w-40">{% include "components/form_field.html" with field=filter_form.status wrapper_class="mb-0" %}</div>
+      <div class="min-w-[200px] flex-1">{% include "components/form_field.html" with field=filter_form.q wrapper_class="mb-0" %}</div>
+      <button type="submit" class="inline-flex h-[42px] items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
+        <i data-lucide="search" class="h-4 w-4"></i> {% trans "Filter" %}
+      </button>
+      <a href="{% url 'opd:appointment_list' %}" class="inline-flex h-[42px] items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 transition hover:bg-muted dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+        <i data-lucide="rotate-ccw" class="h-4 w-4"></i> {% trans "Reset" %}
+      </a>
+    </form>
+
+    {% if appointments %}
+    <div class="flex items-center justify-between gap-3 border-y border-slate-100 bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{% trans "Appointment schedule" %}</p>
+      <p class="text-xs text-slate-400">{{ appt_date|date:"d M Y" }}{% if page_obj %}<span class="px-1.5">·</span>{{ page_obj.paginator.count }} {% trans "appointments" %}{% endif %}</p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50/70 text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-950/20 dark:text-slate-500">
+          <tr>
+            <th class="px-4 py-3 font-semibold">{% trans "Token" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Patient" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Doctor" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Visit type" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Status" %}</th>
+            <th class="px-4 py-3 text-right font-semibold">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for appt in appointments %}
+          <tr class="group hover:bg-muted/50 dark:hover:bg-slate-800/50">
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-3">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 font-mono text-sm font-bold text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">#{{ appt.token_no }}</span>
+                <div>
+                  <p class="font-mono text-xs font-medium text-slate-600 dark:text-slate-300">{% if appt.slot %}{{ appt.slot.start_time|time:"H:i" }}–{{ appt.slot.end_time|time:"H:i" }}{% elif appt.slot_time %}{{ appt.slot_time|time:"H:i" }}{% else %}—{% endif %}</p>
+                  <p class="text-[11px] text-slate-400">{% trans "time block" %}</p>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-2.5">
+                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-500 to-clinical-500 text-xs font-semibold text-white">{{ appt.patient.display_name|slice:":1"|upper }}</span>
+                <div class="min-w-0">
+                  <a href="{% url 'patients:detail' appt.patient.pk %}" class="block truncate font-semibold text-slate-700 transition hover:text-primary-600 dark:text-slate-200 dark:hover:text-primary-300">{{ appt.patient.display_name }}</a>
+                  <p class="font-mono text-[11px] text-slate-400">{{ appt.patient.uhid }}</p>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3">
+              <p class="font-medium text-slate-600 dark:text-slate-300">{{ appt.doctor.name_en }}</p>
+            </td>
+            <td class="px-4 py-3">
+              <span class="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <i data-lucide="{% if appt.visit_type == 'followup' %}repeat{% else %}user-plus{% endif %}" class="h-3.5 w-3.5 text-slate-400"></i>
+                {{ appt.get_visit_type_display }}
+              </span>
+            </td>
+            <td class="px-4 py-3">
+              {% if appt.status == "completed" %}{% status_badge appt.get_status_display "success" %}
+              {% elif appt.status == "cancelled" %}{% status_badge appt.get_status_display "danger" %}
+              {% elif appt.status == "no_show" %}{% status_badge appt.get_status_display "warning" %}
+              {% elif appt.status == "in_consultation" %}{% status_badge appt.get_status_display "critical" %}
+              {% elif appt.status == "arrived" %}{% status_badge appt.get_status_display "warning" %}
+              {% else %}{% status_badge appt.get_status_display "info" %}{% endif %}
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex items-center justify-end">
+                <a href="{% url 'opd:appointment_detail' appt.pk %}" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-500/10 dark:hover:text-primary-300" title="{% trans 'View appointment' %}">
+                  <i data-lucide="eye" class="h-4 w-4"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if is_paginated %}
+    <div class="border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+      {% include "components/pagination.html" %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="p-6">
+      {% has_perm request.user "opd.add_appointment" as can_book %}
+      {% if can_book %}
+      {% url 'opd:appointment_book' as book_url %}
+      {% include "components/empty_state.html" with icon="calendar" title="No appointments" message="No appointments match this date and filter. Book a new appointment to get started." action_url=book_url action_label="Book appointment" action_icon="calendar-plus" %}
+      {% else %}
+      {% include "components/empty_state.html" with icon="calendar" title="No appointments" message="No appointments match this date and filter." %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+</div>
 {% endblock %}

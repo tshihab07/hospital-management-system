@@ -1,5 +1,5 @@
 {% extends "layouts/app.html" %}
-{% load i18n %}
+{% load i18n ihms_tags %}
 
 {% block title %}{{ page_title }}{% endblock %}
 
@@ -11,70 +11,199 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6">
-  <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Book Appointment" %}</h1>
-  <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Step 1: choose a doctor and date to see free blocks. Step 2: confirm the patient and block." %}</p>
+<div class="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex items-center gap-4">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-50 text-primary-600 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+      <i data-lucide="calendar-plus" class="h-6 w-6"></i>
+    </span>
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Book Appointment" %}</h1>
+      <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Find an open block, confirm the patient, and assign the next token." %}</p>
+    </div>
+  </div>
+  <a href="{% url 'opd:appointment_list' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm font-medium text-slate-600 transition hover:bg-muted dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+    <i data-lucide="arrow-left" class="h-4 w-4"></i> {% trans "Back to appointments" %}
+  </a>
 </div>
 {% endblock %}
 
 {% block content %}
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-  <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-    <h2 class="mb-4 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Find availability" %}</h2>
-    <form method="get" novalidate>
-      {% include "components/form_field.html" with field=preview_form.doctor %}
-      {% include "components/form_field.html" with field=preview_form.appt_date %}
-      <button type="submit" class="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
-        <i data-lucide="search" class="h-4 w-4"></i> {% trans "Show free blocks" %}
-      </button>
-    </form>
-  </section>
+<div class="space-y-6">
 
-  <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
-    <h2 class="mb-4 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Confirm booking" %}</h2>
-
-    {% if form.non_field_errors %}
-    <div class="mb-4 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{{ form.non_field_errors }}</div>
+  {# Booking flow #}
+  <div class="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-surface p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
+    {% if blocks %}
+    <div class="flex items-center gap-3 rounded-xl bg-emerald-50/70 px-3.5 py-2.5 ring-1 ring-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
+      <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-500 text-sm font-bold text-white shadow-sm"><i data-lucide="check" class="h-4 w-4"></i></span>
+      <div>
+        <p class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">{% trans "Availability found" %}</p>
+        <p class="text-[11px] text-emerald-600/80 dark:text-emerald-300/80">{% blocktrans count count=blocks|length %}{{ count }} free block ready to book.{% plural %}{{ count }} free blocks ready to book.{% endblocktrans %}</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 rounded-xl bg-primary-50/70 px-3.5 py-2.5 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:ring-primary-500/20">
+      <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-500 text-sm font-bold text-white shadow-sm">2</span>
+      <div>
+        <p class="text-sm font-semibold text-primary-800 dark:text-primary-200">{% trans "Confirm booking" %}</p>
+        <p class="text-[11px] text-primary-600/80 dark:text-primary-300/80">{% trans "Choose the patient and secure a time block." %}</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="flex items-center gap-3 rounded-xl bg-primary-50/70 px-3.5 py-2.5 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:ring-primary-500/20">
+      <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-500 text-sm font-bold text-white shadow-sm">1</span>
+      <div>
+        <p class="text-sm font-semibold text-primary-800 dark:text-primary-200">{% trans "Find availability" %}</p>
+        <p class="text-[11px] text-primary-600/80 dark:text-primary-300/80">{% trans "Pick a doctor and date, then preview free blocks." %}</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5 dark:bg-slate-800/60">
+      <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface text-sm font-bold text-slate-500 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">2</span>
+      <div>
+        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{% trans "Confirm booking" %}</p>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">{% trans "Choose the patient and secure a time block." %}</p>
+      </div>
+    </div>
     {% endif %}
+  </div>
 
-    <form method="post" novalidate>
-      {% csrf_token %}
-      <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-        {% include "components/form_field.html" with field=form.patient %}
-        {% include "components/form_field.html" with field=form.visit_type %}
-        {% include "components/form_field.html" with field=form.doctor %}
-        {% include "components/form_field.html" with field=form.appt_date %}
-        <div class="sm:col-span-2">
-          {% include "components/form_field.html" with field=form.notes %}
-        </div>
-      </div>
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
+    <div class="space-y-6">
 
-      <div class="mt-2">
-        <p class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">{% trans "Time block" %}{% if form.slot.field.required %} <span class="text-red-500">*</span>{% endif %}</p>
-        {% if blocks %}
-        <div class="space-y-2">
-          {% for radio in form.slot %}
-          <label class="flex items-center gap-3 rounded-[10px] border border-slate-200 px-4 py-3 text-sm text-slate-700 hover:border-primary-400 dark:border-slate-700 dark:text-slate-200">
-            {{ radio.tag }}
-            <span>{{ radio.choice_label }}</span>
-          </label>
-          {% endfor %}
+      <section class="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="mb-5 flex items-start gap-3">
+          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
+            <i data-lucide="search" class="h-4 w-4"></i>
+          </span>
+          <div>
+            <h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Find availability" %}</h2>
+            <p class="text-xs text-slate-400">{% trans "Check which blocks still have open seats." %}</p>
+          </div>
         </div>
-        {% else %}
-        <p class="rounded-[10px] border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-          {% trans "No free blocks shown yet. Pick a doctor and date, then press “Show free blocks”." %}
-        </p>
+        <form method="get" novalidate>
+          {% include "components/form_field.html" with field=preview_form.doctor %}
+          {% include "components/form_field.html" with field=preview_form.appt_date %}
+          <button type="submit" class="mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
+            <i data-lucide="search" class="h-4 w-4"></i> {% trans "Show free blocks" %}
+          </button>
+        </form>
+
+        <div class="mt-4">
+          {% if blocks %}
+          <div class="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+            <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300"><i data-lucide="check" class="h-3.5 w-3.5"></i></span>
+            <div>
+              <p class="text-xs font-semibold text-emerald-800 dark:text-emerald-200">{% blocktrans count count=blocks|length %}{{ count }} block available{% plural %}{{ count }} blocks available{% endblocktrans %}</p>
+              <p class="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">{% trans "Select one in the booking form." %}</p>
+            </div>
+          </div>
+          {% elif request.GET %}
+          <div class="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+            <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300"><i data-lucide="alert-triangle" class="h-3.5 w-3.5"></i></span>
+            <div>
+              <p class="text-xs font-semibold text-amber-800 dark:text-amber-200">{% trans "No free blocks" %}</p>
+              <p class="text-[11px] text-amber-700/80 dark:text-amber-300/80">{% trans "Try another date or doctor." %}</p>
+            </div>
+          </div>
+          {% else %}
+          <div class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-muted/50 px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-800/60">
+            <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface text-slate-400 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"><i data-lucide="info" class="h-3.5 w-3.5"></i></span>
+            <p class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{% trans "Choose a doctor and date to preview their weekly blocks." %}</p>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex items-center gap-2">
+          <span class="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="clipboard-list" class="h-3.5 w-3.5"></i></span>
+          <h2 class="font-display text-sm font-semibold text-slate-700 dark:text-slate-200">{% trans "Before you book" %}</h2>
+        </div>
+        <ul class="mt-3 space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
+          <li class="flex items-start gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"></i><span>{% trans "The patient must already be registered." %}</span></li>
+          <li class="flex items-start gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"></i><span>{% trans "Only blocks with free seats are listed." %}</span></li>
+          <li class="flex items-start gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"></i><span>{% trans "A token is assigned automatically per doctor, per day." %}</span></li>
+          <li class="flex items-start gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"></i><span>{% trans "The consultation fee is captured for billing." %}</span></li>
+        </ul>
+        {% has_perm request.user "patients.add_patient" as can_add_patient %}
+        {% if can_add_patient %}
+        <a href="{% url 'patients:create' %}" class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-300 dark:hover:text-primary-200">
+          <i data-lucide="user-plus" class="h-3.5 w-3.5"></i> {% trans "Register a new patient" %}
+        </a>
         {% endif %}
-        {% for error in form.slot.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+      </section>
+
+    </div>
+
+    <section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-clinical-50 text-clinical-600 dark:bg-clinical-500/10 dark:text-clinical-400">
+          <i data-lucide="calendar-check" class="h-4 w-4"></i>
+        </span>
+        <div>
+          <h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Confirm booking" %}</h2>
+          <p class="text-xs text-slate-400">{% trans "Patient, visit type and the exact time block." %}</p>
+        </div>
       </div>
 
-      <div class="mt-5 flex items-center gap-3">
-        <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
-          <i data-lucide="calendar-check" class="h-4 w-4"></i> {% trans "Book appointment" %}
-        </button>
-        <a href="{% url 'opd:appointment_list' %}" class="inline-flex h-10 items-center rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300">{% trans "Cancel" %}</a>
-      </div>
-    </form>
-  </section>
+      <form method="post" novalidate class="p-5">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+          <div>{{ form.non_field_errors }}</div>
+        </div>
+        {% endif %}
+
+        <div class="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+          {% include "components/form_field.html" with wrapper_class="mb-0" field=form.patient %}
+          {% include "components/form_field.html" with wrapper_class="mb-0" field=form.visit_type %}
+          {% include "components/form_field.html" with wrapper_class="mb-0" field=form.doctor %}
+          {% include "components/form_field.html" with wrapper_class="mb-0" field=form.appt_date %}
+          <div class="sm:col-span-2">{% include "components/form_field.html" with wrapper_class="mb-0" field=form.notes %}</div>
+        </div>
+
+        <div class="mt-5">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <p class="text-[13px] font-semibold text-slate-700 dark:text-slate-200">
+              {% trans "Time block" %}{% if form.slot.field.required %} <span class="text-red-500">*</span>{% endif %}
+            </p>
+            {% if blocks %}<span class="text-[11px] text-slate-400">{% blocktrans count count=blocks|length %}{{ count }} choice{% plural %}{{ count }} choices{% endblocktrans %}</span>{% endif %}
+          </div>
+
+          {% if blocks %}
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {% for radio in form.slot %}
+            <label class="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-page px-3.5 py-3 text-sm text-slate-700 transition hover:border-primary-300 hover:bg-primary-50/40 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 has-[:checked]:ring-2 has-[:checked]:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:border-primary-600 dark:has-[:checked]:border-primary-400 dark:has-[:checked]:bg-primary-500/10">
+              <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface text-primary-600 ring-1 ring-slate-200 transition group-hover:ring-primary-200 dark:bg-slate-900 dark:text-primary-300 dark:ring-slate-700">
+                <i data-lucide="clock" class="h-4 w-4"></i>
+              </span>
+              <span class="min-w-0 flex-1 font-medium">{{ radio.choice_label }}</span>
+              {{ radio.tag }}
+            </label>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 dark:border-slate-700 dark:bg-slate-950/20">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface text-slate-400 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"><i data-lucide="calendar-clock" class="h-4 w-4"></i></span>
+            <div>
+              <p class="text-sm font-medium text-slate-600 dark:text-slate-300">{% trans "No blocks loaded yet" %}</p>
+              <p class="text-xs text-slate-400">{% trans "Pick a doctor and date on the left, then press “Show free blocks”." %}</p>
+            </div>
+          </div>
+          {% endif %}
+          {% for error in form.slot.errors %}<p class="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400"><i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="mt-6 flex flex-col gap-2 border-t border-slate-100 pt-5 dark:border-slate-800 sm:flex-row sm:items-center">
+          <button type="submit" class="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-primary-500 px-5 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
+            <i data-lucide="calendar-check" class="h-4 w-4"></i> {% trans "Book appointment" %}
+          </button>
+          <a href="{% url 'opd:appointment_list' %}" class="inline-flex h-10 items-center justify-center rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 transition hover:bg-muted dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{% trans "Cancel" %}</a>
+          <p class="text-[11px] text-slate-400 sm:ml-auto">{% trans "A confirmation email is sent after booking." %}</p>
+        </div>
+      </form>
+    </section>
+  </div>
+
 </div>
 {% endblock %}

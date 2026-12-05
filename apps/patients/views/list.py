@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 
+from django.db.models import Count, Q
 from django.http import HttpResponse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import ListView, View
 
@@ -13,7 +15,7 @@ from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from .. import selectors
 from ..forms import PatientFilterForm
-from ..models import Patient
+from ..models import Patient, PatientType
 
 
 def _filtered_queryset(request):
@@ -45,6 +47,20 @@ class PatientListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListV
         context["filter_form"] = self.filter_form
         context["page_title"] = _("Patients")
         context["total"] = self.get_queryset().count()
+        month_start = timezone.localtime().replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+        context["stats"] = Patient.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+            new_this_month=Count("id", filter=Q(created_at__gte=month_start)),
+            priority=Count(
+                "id",
+                filter=Q(
+                    patient_type__in=[PatientType.VIP, PatientType.CORPORATE]
+                ),
+            ),
+        )
         return context
 
 

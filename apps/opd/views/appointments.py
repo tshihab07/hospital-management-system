@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +18,14 @@ from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 from .. import selectors, services
 from ..forms import (AppointmentBookingForm, AppointmentFilterForm,
                      RescheduleForm, SlotPreviewForm)
-from ..models import Appointment
+from ..models import Appointment, AppointmentStatus, Doctor
+
+
+def _parse_date(value):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _block_data(doctor, appt_date):
@@ -55,9 +63,28 @@ class AppointmentListView(
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        data = (
+            self.filter_form.cleaned_data if self.filter_form.is_valid() else {}
+        )
+        base = selectors.appointment_list(
+            appt_date=self.appt_date, doctor=data.get("doctor") or None
+        )
         context["filter_form"] = self.filter_form
         context["page_title"] = _("Appointments")
         context["appt_date"] = self.appt_date
+        context["stats"] = base.aggregate(
+            total=Count("id"),
+            scheduled=Count(
+                "id", filter=Q(status=AppointmentStatus.SCHEDULED)
+            ),
+            arrived=Count("id", filter=Q(status=AppointmentStatus.ARRIVED)),
+            in_consultation=Count(
+                "id", filter=Q(status=AppointmentStatus.IN_CONSULTATION)
+            ),
+            completed=Count(
+                "id", filter=Q(status=AppointmentStatus.COMPLETED)
+            ),
+        )
         return context
 
 
@@ -86,12 +113,26 @@ class AppointmentBookingView(
                 booking.initial["doctor"] = doctor
                 booking.initial["appt_date"] = appt_date
                 blocks, choices = _block_data(doctor, appt_date)
-                booking.fields["slot"].choices = choices
+                booking.fields["slot"].widget.choices = choices
         return self.render_to_response(self._context(booking, preview_form, blocks))
 
     def post(self, request, *args, **kwargs):
         booking = AppointmentBookingForm(request.POST)
         preview_form = SlotPreviewForm()
+        # Keep the block choices on screen even when the form is invalid, so
+        # the user does not have to re-run the availability preview.
+        raw_doctor = request.POST.get("doctor", "")
+        posted_doctor = (
+            Doctor.objects.filter(pk=raw_doctor).first()
+            if raw_doctor.isdigit()
+            else None
+        )
+        posted_date = _parse_date(request.POST.get("appt_date"))
+        if posted_doctor and posted_date:
+            blocks, choices = _block_data(posted_doctor, posted_date)
+        else:
+            blocks, choices = [], []
+        booking.fields["slot"].widget.choices = choices
         if booking.is_valid():
             data = booking.cleaned_data
             doctor, appt_date, slot_id = (
@@ -100,7 +141,7 @@ class AppointmentBookingView(
                 data.get("slot"),
             )
             blocks, choices = _block_data(doctor, appt_date)
-            booking.fields["slot"].choices = choices
+            booking.fields["slot"].widget.choices = choices
             valid_slot_ids = {pk for pk, _label in choices}
             if not slot_id:
                 booking.add_error("slot", _("Please choose a time block."))
@@ -132,7 +173,7 @@ class AppointmentBookingView(
                     return redirect("opd:appointment_detail", pk=appointment.pk)
             messages.error(request, _("Please review the highlighted fields."))
             return self.render_to_response(self._context(booking, preview_form, blocks))
-        return self.render_to_response(self._context(booking, preview_form))
+        return self.render_to_response(self._context(booking, preview_form, blocks))
 
 
 class AppointmentDetailView(
@@ -277,13 +318,30 @@ class QueueView(
         except ValueError:
             appt_date = timezone.localdate()
         doctor = Doctor.objects.filter(pk=doctor_id).first() if doctor_id else None
+        appointments = selectors.queue_for(doctor, appt_date=appt_date)
         return {
             "page_title": _("OPD Queue"),
-            "appointments": selectors.queue_for(doctor, appt_date=appt_date),
+            "appointments": appointments,
             "doctors": Doctor.objects.filter(is_active=True).order_by("name_en"),
             "selected_doctor": doctor,
             "appt_date": appt_date,
             "summary": selectors.today_summary(appt_date=appt_date),
+            "stats": appointments.aggregate(
+                total=Count("id"),
+                waiting=Count(
+                    "id",
+                    filter=Q(status__in=[
+                        AppointmentStatus.SCHEDULED,
+                        AppointmentStatus.ARRIVED,
+                    ]),
+                ),
+                in_consultation=Count(
+                    "id", filter=Q(status=AppointmentStatus.IN_CONSULTATION)
+                ),
+                completed=Count(
+                    "id", filter=Q(status=AppointmentStatus.COMPLETED)
+                ),
+            ),
         }
 
     def get(self, request, *args, **kwargs):

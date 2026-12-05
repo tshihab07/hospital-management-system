@@ -9,23 +9,28 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <div>
-    <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Patients" %}</h1>
-    <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-      {% blocktrans count total=total %}{{ total }} patient registered.{% plural %}{{ total }} patients registered.{% endblocktrans %}
-    </p>
+<div class="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex items-center gap-4">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-50 text-primary-600 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+      <i data-lucide="users" class="h-6 w-6"></i>
+    </span>
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Patients" %}</h1>
+      <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+        {% blocktrans count total=stats.total %}{{ total }} patient registered.{% plural %}{{ total }} patients registered.{% endblocktrans %}
+      </p>
+    </div>
   </div>
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2">
     {% has_perm request.user "patients.view_patient" as can_view %}
     {% if can_view %}
-    <a href="{% url 'patients:export' %}?{{ request.GET.urlencode }}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm font-medium text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300">
+    <a href="{% url 'patients:export' %}?{{ request.GET.urlencode }}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm font-medium text-slate-600 transition hover:bg-muted dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
       <i data-lucide="download" class="h-4 w-4"></i> {% trans "Export" %}
     </a>
     {% endif %}
     {% has_perm request.user "patients.add_patient" as can_add %}
     {% if can_add %}
-    <a href="{% url 'patients:create' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
+    <a href="{% url 'patients:create' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
       <i data-lucide="user-plus" class="h-4 w-4"></i> {% trans "Register patient" %}
     </a>
     {% endif %}
@@ -34,76 +39,185 @@
 {% endblock %}
 
 {% block content %}
-<section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
-  <form method="get" class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
-    <div class="min-w-[220px] flex-1">
-      {% include "components/form_field.html" with field=filter_form.q wrapper_class="mb-0" %}
-    </div>
-    <div class="w-40">
-      {% include "components/form_field.html" with field=filter_form.gender wrapper_class="mb-0" %}
-    </div>
-    <div class="w-40">
-      {% include "components/form_field.html" with field=filter_form.patient_type wrapper_class="mb-0" %}
-    </div>
-    <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
-      <i data-lucide="search" class="h-4 w-4"></i> {% trans "Search" %}
-    </button>
-    <a href="{% url 'patients:list' %}" class="inline-flex h-10 items-center rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300">{% trans "Reset" %}</a>
-  </form>
+<div class="space-y-6">
 
-  {% if patients %}
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
-        <tr>
-          <th class="px-4 py-3 font-medium">{% trans "UHID" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Name" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Gender / Age" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Blood" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Phone" %}</th>
-          <th class="px-4 py-3 font-medium">{% trans "Type" %}</th>
-          <th class="px-4 py-3 text-right font-medium">{% trans "Actions" %}</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-        {% for patient in patients %}
-        <tr class="hover:bg-muted/60 dark:hover:bg-slate-800/60">
-          <td class="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">{{ patient.uhid }}</td>
-          <td class="px-4 py-3">
-            <a href="{% url 'patients:detail' patient.pk %}" class="font-medium text-slate-700 hover:text-primary-600 dark:text-slate-200">{{ patient.display_name }}</a>
-            {% if patient.full_name_bn %}<p class="text-xs text-slate-400">{{ patient.full_name_bn }}</p>{% endif %}
-          </td>
-          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ patient.get_gender_display }}{% if patient.age %} · {{ patient.age }}y{% endif %}</td>
-          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ patient.get_blood_group_display }}</td>
-          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ patient.phone }}</td>
-          <td class="px-4 py-3">
-            {% status_badge patient.get_patient_type_display "info" %}
-          </td>
-          <td class="px-4 py-3 text-right">
-            {% has_perm request.user "patients.change_patient" as can_change %}
-            {% if can_change %}
-            <a href="{% url 'patients:update' patient.pk %}" class="ml-1 text-slate-400 hover:text-primary-600" title="{% trans 'Edit' %}"><i data-lucide="pencil" class="h-4 w-4"></i></a>
-            {% endif %}
-            {% has_perm request.user "patients.delete_patient" as can_delete %}
-            {% if can_delete %}
-            <form method="post" action="{% url 'patients:delete' patient.pk %}" class="inline" onsubmit="return confirm('{% trans "Archive this patient?" %}')">
-              {% csrf_token %}
-              <button type="submit" class="ml-1 align-middle text-slate-400 hover:text-red-600" title="{% trans 'Archive' %}"><i data-lucide="archive" class="h-4 w-4"></i></button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {# KPI summary #}
+  <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Total patients" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.total }}</p>
+        </div>
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
+          <i data-lucide="users" class="h-4 w-4"></i>
+        </span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "All registered records" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Active" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.active }}</p>
+        </div>
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <i data-lucide="user-check" class="h-4 w-4"></i>
+        </span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Available for new visits" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "New this month" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.new_this_month }}</p>
+        </div>
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
+          <i data-lucide="user-plus" class="h-4 w-4"></i>
+        </span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "Registered since the 1st" %}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Priority" %}</p>
+          <p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.priority }}</p>
+        </div>
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300">
+          <i data-lucide="star" class="h-4 w-4"></i>
+        </span>
+      </div>
+      <p class="mt-2 text-[11px] text-slate-400">{% trans "VIP and corporate patients" %}</p>
+    </div>
   </div>
-  <div class="p-4">
-    {% include "components/pagination.html" %}
-  </div>
-  {% else %}
-  <div class="p-6">
-    {% include "components/empty_state.html" with icon="users" title="No patients found" message="Adjust your filters or register a new patient." %}
-  </div>
-  {% endif %}
-</section>
+
+  <section class="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+      <span class="grid h-7 w-7 place-items-center rounded-lg bg-muted text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+        <i data-lucide="list-filter" class="h-3.5 w-3.5"></i>
+      </span>
+      <div>
+        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{% trans "Search directory" %}</p>
+        <p class="text-xs text-slate-400">{% trans "Find a patient by UHID, name, phone or NID." %}</p>
+      </div>
+    </div>
+
+    <form method="get" class="flex flex-wrap items-end gap-3 bg-slate-50/60 p-4 dark:bg-slate-950/20">
+      <div class="min-w-[220px] flex-1">
+        {% include "components/form_field.html" with field=filter_form.q wrapper_class="mb-0" %}
+      </div>
+      <div class="w-full sm:w-40">
+        {% include "components/form_field.html" with field=filter_form.gender wrapper_class="mb-0" %}
+      </div>
+      <div class="w-full sm:w-40">
+        {% include "components/form_field.html" with field=filter_form.patient_type wrapper_class="mb-0" %}
+      </div>
+      <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-primary-600">
+        <i data-lucide="search" class="h-4 w-4"></i> {% trans "Search" %}
+      </button>
+      <a href="{% url 'patients:list' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm text-slate-600 transition hover:bg-muted dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+        <i data-lucide="rotate-ccw" class="h-4 w-4"></i> {% trans "Reset" %}
+      </a>
+    </form>
+
+    {% if patients %}
+    <div class="flex items-center justify-between gap-3 border-y border-slate-100 bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{% trans "Patient directory" %}</p>
+      <p class="text-xs text-slate-400">{% blocktrans count total=total %}{{ total }} matching record{% plural %}{{ total }} matching records{% endblocktrans %}</p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50/70 text-xs uppercase tracking-wide text-slate-400 dark:bg-slate-950/20 dark:text-slate-500">
+          <tr>
+            <th class="px-4 py-3 font-semibold">{% trans "Patient" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Contact" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Demographics" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Type" %}</th>
+            <th class="px-4 py-3 font-semibold">{% trans "Registered" %}</th>
+            <th class="px-4 py-3 text-right font-semibold">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for patient in patients %}
+          <tr class="group hover:bg-muted/50 dark:hover:bg-slate-800/50">
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-3">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-500 to-clinical-500 text-sm font-semibold text-white shadow-sm">
+                  {{ patient.display_name|slice:":1"|upper }}
+                </span>
+                <div class="min-w-0">
+                  <a href="{% url 'patients:detail' patient.pk %}" class="block truncate font-semibold text-slate-700 transition hover:text-primary-600 dark:text-slate-200 dark:hover:text-primary-300">{{ patient.display_name }}</a>
+                  <p class="flex items-center gap-1.5 text-xs text-slate-400">
+                    <span class="font-mono">{{ patient.uhid }}</span>
+                    {% if patient.full_name_bn %}<span class="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600"></span><span class="truncate">{{ patient.full_name_bn }}</span>{% endif %}
+                  </p>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3">
+              <p class="font-medium text-slate-600 dark:text-slate-300">{{ patient.phone }}</p>
+              {% if patient.email %}<p class="mt-0.5 max-w-[190px] truncate text-xs text-slate-400">{{ patient.email }}</p>{% endif %}
+            </td>
+            <td class="px-4 py-3">
+              <p class="text-slate-600 dark:text-slate-300">{{ patient.get_gender_display }}{% if patient.age %} <span class="text-slate-400">· {{ patient.age }}y</span>{% endif %}</p>
+              <p class="mt-0.5 text-xs text-slate-400">{{ patient.get_blood_group_display }}{% if patient.blood_group != "unknown" %} {% trans "blood group" %}{% endif %}</p>
+            </td>
+            <td class="px-4 py-3">
+              {% if patient.patient_type == "vip" %}{% status_badge patient.get_patient_type_display "warning" %}
+              {% elif patient.patient_type == "corporate" %}{% status_badge patient.get_patient_type_display "info" %}
+              {% elif patient.patient_type == "staff" %}{% status_badge patient.get_patient_type_display "success" %}
+              {% else %}{% status_badge patient.get_patient_type_display "neutral" %}{% endif %}
+            </td>
+            <td class="px-4 py-3">
+              <p class="text-slate-600 dark:text-slate-300">{{ patient.created_at|date:"d M Y" }}</p>
+              <p class="mt-0.5 text-xs text-slate-400">{{ patient.created_at|date:"H:i" }}</p>
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex items-center justify-end gap-1 opacity-80 transition group-hover:opacity-100">
+                <a href="{% url 'patients:detail' patient.pk %}" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-500/10 dark:hover:text-primary-300" title="{% trans 'View' %}">
+                  <i data-lucide="eye" class="h-4 w-4"></i>
+                </a>
+                {% has_perm request.user "patients.change_patient" as can_change %}
+                {% if can_change %}
+                <a href="{% url 'patients:update' patient.pk %}" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-500/10 dark:hover:text-primary-300" title="{% trans 'Edit' %}">
+                  <i data-lucide="pencil" class="h-4 w-4"></i>
+                </a>
+                {% endif %}
+                {% has_perm request.user "patients.delete_patient" as can_delete %}
+                {% if can_delete %}
+                <form method="post" action="{% url 'patients:delete' patient.pk %}" class="inline" onsubmit="return confirm('{% trans "Archive this patient?" %}')">
+                  {% csrf_token %}
+                  <button type="submit" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-300" title="{% trans 'Archive' %}">
+                    <i data-lucide="archive" class="h-4 w-4"></i>
+                  </button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if is_paginated %}
+    <div class="border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+      {% include "components/pagination.html" %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="p-6">
+      {% has_perm request.user "patients.add_patient" as can_add_patient %}
+      {% if can_add_patient %}
+      {% url 'patients:create' as create_patient_url %}
+      {% include "components/empty_state.html" with icon="users" title="No patients found" message="Adjust your filters or register a new patient." action_url=create_patient_url action_label="Register patient" action_icon="user-plus" %}
+      {% else %}
+      {% include "components/empty_state.html" with icon="users" title="No patients found" message="Adjust your filters to find a patient." %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+</div>
 {% endblock %}

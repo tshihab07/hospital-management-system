@@ -115,6 +115,14 @@ class AppointmentBookingForm(StyledFormMixin, forms.Form):
         widget=forms.TextInput(attrs={"class": INPUT_CLASSES}),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Radios are rendered inside card labels, so they must not inherit
+        # the full-width text input styling from the shared mixin.
+        self.fields["slot"].widget.attrs["class"] = (
+            "h-4 w-4 shrink-0 accent-primary-600"
+        )
+
     def clean(self):
         cleaned = super().clean()
         appt_date = cleaned.get("appt_date")

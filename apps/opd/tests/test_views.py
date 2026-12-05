@@ -119,6 +119,26 @@ def test_booking_preview_lists_blocks(client):
     assert len(response.context["blocks"]) == 1
 
 
+def test_booking_invalid_post_keeps_block_choices(client):
+    doctor = _doctor()
+    target = _future(0)
+    slot = _slot(doctor, target.weekday())
+    client.force_login(_receptionist())
+    response = client.post(
+        reverse("opd:appointment_book"),
+        {
+            "doctor": doctor.pk,
+            "appt_date": target.isoformat(),
+            "slot": slot.pk,
+            "visit_type": "new",
+        },
+    )
+    assert response.status_code == 200
+    assert len(response.context["blocks"]) == 1
+    choices = response.context["form"].fields["slot"].widget.choices
+    assert [pk for pk, _label in choices] == [slot.pk]
+
+
 @override_settings(EMAIL_BACKEND=EMAIL)
 def test_booking_post_creates_appointment(client):
     doctor = _doctor()
