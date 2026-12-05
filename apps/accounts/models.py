@@ -145,6 +145,16 @@ class User(AbstractBaseUser, PermissionsMixin):
         """Return the first assigned role, if any (used for display)."""
         return self.roles.order_by("name").first()
 
+    @property
+    def role_label(self) -> str:
+        """Human-readable role label for UI chrome."""
+        role = self.primary_role
+        if role is not None:
+            return role.name
+        if self.is_superuser:
+            return _("Super Admin")
+        return self.designation or _("Staff")
+
     def has_role(self, *names: str) -> bool:
         """Return ``True`` when the user holds any of the given role names."""
         if self.is_superuser:

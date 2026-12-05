@@ -21,7 +21,7 @@
       <span class="mx-auto grid h-24 w-24 place-items-center rounded-full bg-primary-500 text-2xl font-bold text-white">{{ user.initials }}</span>
     {% endif %}
     <h2 class="mt-4 font-display text-lg font-bold text-slate-800 dark:text-slate-100">{{ user.display_name }}</h2>
-    <p class="text-sm text-slate-500 dark:text-slate-400">{{ user.designation|default:_("Staff") }}</p>
+    <p class="text-sm text-slate-500 dark:text-slate-400">{{ user.role_label }}</p>
     <dl class="mt-5 space-y-2 text-left text-sm">
       <div class="flex justify-between"><dt class="text-slate-500">{% trans "Username" %}</dt><dd class="font-medium tabular">{{ user.username }}</dd></div>
       <div class="flex justify-between"><dt class="text-slate-500">{% trans "Email" %}</dt><dd class="font-medium">{{ user.email|default:"—" }}</dd></div>
