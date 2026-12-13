@@ -7,7 +7,9 @@ Views validate input, delegate writes to :mod:`apps.pharmacy.services`, reads to
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import View
 from django.views.generic.base import TemplateResponseMixin
@@ -16,11 +18,25 @@ from apps.emr.models import Prescription
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from . import selectors, services
-from .forms import (DispenseForm, GRNForm, PurchaseOrderForm, RequisitionForm,
-                    ReturnToVendorForm, StockAdjustForm, StockBatchForm,
-                    TransferForm, VendorForm)
-from .models import (DispenseRecord, GoodsReceiptNote, PurchaseOrder,
-                     PurchaseRequisition, StockBatch)
+from .forms import (
+    DispenseForm,
+    GRNForm,
+    PurchaseOrderForm,
+    RequisitionForm,
+    ReturnToVendorForm,
+    StockAdjustForm,
+    StockBatchForm,
+    TransferForm,
+    VendorForm,
+)
+from .models import (
+    DispenseRecord,
+    GoodsReceiptNote,
+    PurchaseOrder,
+    PurchaseRequisition,
+    StockBatch,
+    Vendor,
+)
 
 VIEW_STOCK = "pharmacy.view_stockbatch"
 ADD_STOCK = "pharmacy.add_stockbatch"
@@ -79,8 +95,14 @@ class DispenseListView(
     permission_required = "pharmacy.view_dispenserecord"
 
     def get(self, request, *args, **kwargs):
+        _stats = DispenseRecord.objects.aggregate(
+            total=Count("id"),
+            completed=Count("id", filter=Q(status="completed")),
+            cancelled=Count("id", filter=Q(status="cancelled")),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Pharmacy · Dispensing"),
                 "records": selectors.dispense_list()[:200],
                 "unbilled": selectors.unbilled_dispenses().count(),
@@ -168,8 +190,14 @@ class StockListView(
     def get(self, request, *args, **kwargs):
         data = request.GET
         store = selectors.store_list().filter(pk=data.get("store") or 0).first()
+        _stats = StockBatch.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+            expired=Count("id", filter=Q(expiry_date__lt=timezone.localdate())),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Pharmacy · Stock"),
                 "batches": selectors.stock_list(
                     store=store,
@@ -371,8 +399,13 @@ class VendorListView(
     permission_required = "pharmacy.view_vendor"
 
     def get(self, request, *args, **kwargs):
+        _stats = Vendor.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Pharmacy · Vendors"),
                 "vendors": selectors.vendor_list(active_only=False),
             }
@@ -412,10 +445,17 @@ class RequisitionListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, V
         return ("pharmacy.view_purchaserequisition",)
 
     def get(self, request, *args, **kwargs):
+        _stats = PurchaseRequisition.objects.aggregate(
+            total=Count("id"),
+            submitted=Count("id", filter=Q(status="submitted")),
+            approved=Count("id", filter=Q(status="approved")),
+            converted=Count("id", filter=Q(status="converted")),
+        )
         return render(
             request,
             "pharmacy/requisition_list.html",
             {
+                "stats": _stats,
                 "page_title": _("Pharmacy · Requisitions"),
                 "requisitions": selectors.requisition_list(
                     status=request.GET.get("status", "")
@@ -509,10 +549,18 @@ class POListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
         return ("pharmacy.view_purchaseorder",)
 
     def get(self, request, *args, **kwargs):
+        _stats = PurchaseOrder.objects.aggregate(
+            total=Count("id"),
+            draft=Count("id", filter=Q(status="draft")),
+            sent=Count("id", filter=Q(status="sent")),
+            received=Count("id", filter=Q(status="received")),
+            amount=Sum("total_amount"),
+        )
         return render(
             request,
             "pharmacy/po_list.html",
             {
+                "stats": _stats,
                 "page_title": _("Pharmacy · Purchase orders"),
                 "orders": selectors.purchase_order_list(
                     status=request.GET.get("status", "")
@@ -618,8 +666,21 @@ class GRNListView(
     permission_required = "pharmacy.view_goodsreceiptnote"
 
     def get(self, request, *args, **kwargs):
+        _today = timezone.localdate()
+        _stats = GoodsReceiptNote.objects.aggregate(
+            total=Count("id"),
+            amount=Sum("total_amount"),
+            this_month=Count(
+                "id",
+                filter=Q(
+                    received_date__year=_today.year,
+                    received_date__month=_today.month,
+                ),
+            ),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Pharmacy · Goods receipts"),
                 "grns": selectors.grn_list(),
             }

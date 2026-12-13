@@ -11,13 +11,21 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6">
+<div class="mb-6 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Samples" %}</h1>
   <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Collection and tracking." %}</p>
 </div>
 {% endblock %}
 
 {% block content %}
+  {# KPI summary #}
+  <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Samples" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.total }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="test-tube" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "All specimens tracked" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Pending" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.pending }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><i data-lucide="clock" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Awaiting collection" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Collected / in process" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.collected|add:stats.in_process }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="flask-conical" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "With the laboratory" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Rejected" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.rejected }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300"><i data-lucide="x-circle" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Unsuitable specimens" %}</p></div>
+  </div>
+
 <section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <form method="get" class="grid grid-cols-1 gap-3 border-b border-slate-100 p-4 sm:grid-cols-3 dark:border-slate-800">
     <div><label class="mb-1 block text-xs font-medium text-slate-500">{% trans "Search" %}</label>{{ filters.q }}</div>

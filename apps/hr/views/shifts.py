@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import CreateView, ListView, UpdateView
 
@@ -20,6 +21,11 @@ class ShiftListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListVie
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["stats"] = Shift.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+            night=Count("id", filter=Q(is_night=True)),
+        )
         context["page_title"] = _("Shift Templates")
         return context
 

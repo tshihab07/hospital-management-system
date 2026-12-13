@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
@@ -37,6 +38,13 @@ class UserListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListView
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = User.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+            staff=Count("id", filter=Q(is_staff=True)),
+            admins=Count("id", filter=Q(is_superuser=True)),
+        )
+        context["stats"] = _stats
         context["page_title"] = "Users"
         context["filter_form"] = UserFilterForm(self.request.GET or None)
         return context

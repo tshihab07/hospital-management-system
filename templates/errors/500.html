@@ -1,6 +1,8 @@
 {% extends "errors/base_error.html" %}
 {% load i18n %}
 {% block title %}{% trans "Server error" %}{% endblock %}
+{% block icon %}server-crash{% endblock %}
+{% block icon_class %}bg-red-50 text-red-600 ring-red-100 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/20{% endblock %}
 {% block code %}500{% endblock %}
 {% block heading %}{% trans "Something went wrong" %}{% endblock %}
 {% block detail %}{% trans "An unexpected error occurred. Our team has been notified. Please try again shortly." %}{% endblock %}

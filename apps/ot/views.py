@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -18,11 +19,22 @@ from django.views.generic.base import TemplateResponseMixin
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from . import selectors, services
-from .forms import (AnesthesiaForm, CancelSurgeryForm, ConsumableForm,
-                    ImplantForm, IntraOpNoteForm, OTRoomForm, PostOpNoteForm,
-                    PreOpChecklistForm, RoomFilterForm, SurgeryFilterForm,
-                    SurgeryForm, SurgeryRescheduleForm, TeamMemberForm,
-                    UtilizationFilterForm)
+from .forms import (
+    AnesthesiaForm,
+    CancelSurgeryForm,
+    ConsumableForm,
+    ImplantForm,
+    IntraOpNoteForm,
+    OTRoomForm,
+    PostOpNoteForm,
+    PreOpChecklistForm,
+    RoomFilterForm,
+    SurgeryFilterForm,
+    SurgeryForm,
+    SurgeryRescheduleForm,
+    TeamMemberForm,
+    UtilizationFilterForm,
+)
 from .models import OTRoom, Surgery
 
 
@@ -61,8 +73,16 @@ class SurgeryListView(
             date_from=_parse_date(data.get("date_from"), None),
             date_to=_parse_date(data.get("date_to"), None),
         )
+        _stats = Surgery.objects.aggregate(
+            total=Count("id"),
+            scheduled=Count("id", filter=Q(status="scheduled")),
+            in_progress=Count("id", filter=Q(status="in_progress")),
+            completed=Count("id", filter=Q(status="completed")),
+            cancelled=Count("id", filter=Q(status="cancelled")),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Operation Theatre · Surgeries"),
                 "surgeries": surgeries,
                 "today": selectors.todays_surgeries(),
@@ -500,8 +520,14 @@ class RoomListView(
             rooms = rooms.filter(room_type=otr)
         if status:
             rooms = rooms.filter(status=status)
+        _stats = OTRoom.objects.aggregate(
+            total=Count("id"),
+            available=Count("id", filter=Q(status="available")),
+            occupied=Count("id", filter=Q(status="occupied")),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("OT rooms"),
                 "rooms": rooms,
                 "filters": RoomFilterForm(initial=request.GET),

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib import messages
-from django.db.models import ProtectedError
+from django.db.models import Count, ProtectedError, Q
 from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -85,6 +85,12 @@ class MasterListView(MasterSpecMixin, IHMSPermissionRequiredMixin, ListView):
         context["status"] = self.request.GET.get("status", "")
         context["page_title"] = self.spec.label_plural
         context["can_add"] = self.request.user.has_perm(self.spec.add_perm)
+        _stats = self.spec.model.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+        )
+        _stats["inactive"] = _stats["total"] - _stats["active"]
+        context["stats"] = _stats
         return context
 
 

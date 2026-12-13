@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -14,12 +15,25 @@ from apps.masters.models import HospitalProfile
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from .. import selectors, services
-from ..forms import (LabOrderForm, OrderStatusForm, PrescriptionFilterForm,
-                     PrescriptionForm, PrescriptionItemFormSet,
-                     ProcedureOrderForm, RadiologyOrderForm)
-from ..models import (Encounter, LabOrder, Prescription, PrescriptionItem,
-                      PrescriptionStatus, ProcedureOrder, RadiologyOrder,
-                      Route)
+from ..forms import (
+    LabOrderForm,
+    OrderStatusForm,
+    PrescriptionFilterForm,
+    PrescriptionForm,
+    PrescriptionItemFormSet,
+    ProcedureOrderForm,
+    RadiologyOrderForm,
+)
+from ..models import (
+    Encounter,
+    LabOrder,
+    Prescription,
+    PrescriptionItem,
+    PrescriptionStatus,
+    ProcedureOrder,
+    RadiologyOrder,
+    Route,
+)
 
 ORDER_MODELS = {
     "lab": LabOrder,
@@ -149,6 +163,13 @@ class PrescriptionListView(
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = Prescription.objects.aggregate(
+            total=Count("id"),
+            issued=Count("id", filter=Q(status="issued")),
+            draft=Count("id", filter=Q(status="draft")),
+            cancelled=Count("id", filter=Q(status="cancelled")),
+        )
+        context["stats"] = _stats
         context["filter_form"] = self.filter_form
         context["page_title"] = _("Prescriptions")
         return context

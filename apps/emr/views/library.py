@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import ListView, View
@@ -23,11 +24,17 @@ class AttachmentListView(
     permission_required = "emr.view_clinicalattachment"
 
     def _context(self, patient, form=None):
+        attachments = selectors.attachments_for(patient)
         return {
             "page_title": _("Clinical Attachments · %(name)s")
             % {"name": patient.display_name},
             "patient": patient,
-            "attachments": selectors.attachments_for(patient),
+            "attachments": attachments,
+            "stats": attachments.aggregate(
+                total=Count("id"),
+                images=Count("id", filter=Q(category="image")),
+                reports=Count("id", filter=Q(category="report")),
+            ),
             "form": form or ClinicalAttachmentForm(),
         }
 
@@ -74,6 +81,16 @@ class SoapTemplateListView(
     context_object_name = "templates"
     permission_required = "emr.view_soaptemplate"
     queryset = SoapTemplate.objects.all()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        _stats = SoapTemplate.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+        )
+        _stats["inactive"] = _stats["total"] - _stats["active"]
+        context["stats"] = _stats
+        return context
 
 
 class SoapTemplateCreateView(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
@@ -32,6 +33,13 @@ class StaffListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListVie
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = Staff.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(status="active")),
+            on_leave=Count("id", filter=Q(status="on_leave")),
+            departments=Count("department", distinct=True),
+        )
+        context["stats"] = _stats
         context["filter_form"] = self.filter_form
         context["page_title"] = _("Staff")
         return context

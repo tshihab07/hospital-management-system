@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <div>
     <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Discharges" %}</h1>
     <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Admissions awaiting discharge or already discharged." %}</p>
@@ -21,6 +21,14 @@
 {% endblock %}
 
 {% block content %}
+  {# KPI summary #}
+  <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Ready to discharge" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.discharge_requested }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><i data-lucide="log-out" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Clearance in progress" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Admitted" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.admitted }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="bed-double" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Still inpatients" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Discharged" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.discharged }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i data-lucide="check-circle-2" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Summaries completed" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Requested" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.requested }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="clock" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Awaiting bed allocation" %}</p></div>
+  </div>
+
 <section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <form method="get" class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
     <div class="w-52">

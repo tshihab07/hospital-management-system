@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import DetailView, ListView, View
 from django.views.generic.base import TemplateResponseMixin
@@ -12,9 +14,17 @@ from apps.ipd.models import Admission
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from . import selectors, services
-from .forms import (CodeBlueForm, ConvertAdmissionForm, EmergencyFilterForm,
-                    EmergencyStatusForm, HandoverForm, IcuRecordForm,
-                    QuickRegistrationForm, ScoreForm, TriageForm)
+from .forms import (
+    CodeBlueForm,
+    ConvertAdmissionForm,
+    EmergencyFilterForm,
+    EmergencyStatusForm,
+    HandoverForm,
+    IcuRecordForm,
+    QuickRegistrationForm,
+    ScoreForm,
+    TriageForm,
+)
 from .models import CodeBlueAlert, CriticalAlert, EmergencyCase, HandoverNote
 
 
@@ -153,6 +163,13 @@ class AlertListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListVie
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = CriticalAlert.objects.aggregate(
+                total=Count("id"),
+                active=Count("id", filter=Q(status="active")),
+                acknowledged=Count("id", filter=Q(status="acknowledged")),
+                resolved=Count("id", filter=Q(status="resolved")),
+            )
+        context["stats"] = _stats
         context["page_title"] = _("Critical alerts")
         context["status"] = self.status
         return context
@@ -370,6 +387,12 @@ class CodeBlueListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, List
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = CodeBlueAlert.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(status="active")),
+            resolved=Count("id", filter=Q(status="resolved")),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Code Blue")
         context["status"] = self.status
         return context
@@ -436,6 +459,12 @@ class HandoverListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, List
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = HandoverNote.objects.aggregate(
+            total=Count("id"),
+            today=Count("id", filter=Q(handover_date=timezone.localdate())),
+            units=Count("unit", distinct=True),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Shift handover")
         context["unit"] = self.unit
         return context

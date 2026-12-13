@@ -10,6 +10,7 @@ import csv
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -34,7 +35,16 @@ from .forms import (
     RefundForm,
 )
 from .gateways import GatewayError
-from .models import Bill, BillStatus, CreditNote, CreditNoteStatus, Payment, Refund
+from .models import (
+    Advance,
+    Bill,
+    BillStatus,
+    CreditNote,
+    CreditNoteStatus,
+    Payment,
+    Refund,
+    ServicePackage,
+)
 
 VIEW_BILL = "billing.view_bill"
 ADD_BILL = "billing.add_bill"
@@ -103,6 +113,18 @@ class BillListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListView
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = Bill.objects.aggregate(
+            total=Count("id"),
+            issued=Count("id", filter=Q(status="issued")),
+            partially_paid=Count("id", filter=Q(status="partially_paid")),
+            paid=Count("id", filter=Q(status="paid")),
+        )
+        _stats.update(
+            Bill.objects.aggregate(
+                billed=Sum("total"), collected=Sum("paid_amount")
+            )
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Bills")
         context["status"] = self.status
         context["bill_type"] = self.bill_type
@@ -277,6 +299,12 @@ class PaymentListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListV
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = Payment.objects.aggregate(
+            total=Count("id"),
+            collected=Sum("amount"),
+            today=Count("id", filter=Q(paid_at__date=timezone.localdate())),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Payments")
         context["method"] = self.method
         context["search"] = self.search
@@ -379,6 +407,13 @@ class AdvanceListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListV
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = Advance.objects.aggregate(
+            total=Count("id"),
+            received=Sum("amount"),
+            adjusted=Sum("adjusted_amount"),
+        )
+        _stats["balance"] = (_stats["received"] or 0) - (_stats["adjusted"] or 0)
+        context["stats"] = _stats
         context["page_title"] = _("Advances")
         return context
 
@@ -433,6 +468,14 @@ class RefundListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListVi
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = Refund.objects.aggregate(
+            total=Count("id"),
+            requested=Count("id", filter=Q(status="requested")),
+            approved=Count("id", filter=Q(status="approved")),
+            processed=Count("id", filter=Q(status="processed")),
+            amount=Sum("amount"),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Refunds")
         context["status"] = self.status
         return context
@@ -627,6 +670,14 @@ class CreditNoteListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, Li
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = CreditNote.objects.aggregate(
+            total=Count("id"),
+            draft=Count("id", filter=Q(status="draft")),
+            issued=Count("id", filter=Q(status="issued")),
+            void=Count("id", filter=Q(status="void")),
+            amount=Sum("amount"),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Credit notes")
         context["status"] = self.status
         context["search"] = self.search
@@ -688,6 +739,13 @@ class PackageListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListV
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = ServicePackage.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+            value=Sum("price"),
+        )
+        _stats["inactive"] = _stats["total"] - _stats["active"]
+        context["stats"] = _stats
         context["page_title"] = _("Service packages")
         return context
 

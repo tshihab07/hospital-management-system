@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -33,6 +34,14 @@ class RoleListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListView
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = Role.objects.aggregate(
+            total=Count("id"),
+            system=Count("id", filter=Q(is_system=True)),
+        )
+        _stats["with_perms"] = (
+            Role.objects.annotate(n=Count("permissions")).filter(n__gt=0).count()
+        )
+        context["stats"] = _stats
         context["page_title"] = "Roles & Permissions"
         context["search"] = self.request.GET.get("q", "")
         return context

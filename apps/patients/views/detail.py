@@ -32,11 +32,19 @@ class PatientDetailView(
         context = super().get_context_data(**kwargs)
         patient = self.object
         context["page_title"] = patient.display_name
-        context["documents"] = selectors.patient_documents(patient)
-        context["timeline"] = AuditLog.objects.filter(
+        documents = selectors.patient_documents(patient)
+        context["documents"] = documents
+        timeline_qs = AuditLog.objects.filter(
             model_name__icontains="patient",
             object_id=str(patient.pk),
-        ).select_related("user")[:25]
+        ).select_related("user")
+        context["timeline"] = timeline_qs[:25]
+        context["stats"] = {
+            "documents": documents.count(),
+            "timeline_events": timeline_qs.count(),
+            "age": patient.age,
+            "portal_linked": bool(patient.portal_user_id),
+        }
         return context
 
 

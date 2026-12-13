@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <div>
     <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Advances & deposits" %}</h1>
     <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Patient deposits held against future charges." %}</p>
@@ -22,6 +22,14 @@
 {% endblock %}
 
 {% block content %}
+  {# KPI summary #}
+  <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Advances" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.total }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="piggy-bank" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Deposits on record" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Received" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">৳{{ stats.received|default:0|floatformat:0 }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i data-lucide="wallet" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Total deposits taken" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Adjusted" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">৳{{ stats.adjusted|default:0|floatformat:0 }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="refresh-cw" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Applied against bills" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Balance held" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">৳{{ stats.balance|default:0|floatformat:0 }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><i data-lucide="lock" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Still available to adjust" %}</p></div>
+  </div>
+
 <section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
   {% if advances %}
   <div class="overflow-x-auto">

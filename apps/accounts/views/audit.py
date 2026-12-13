@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from django.db.models import Count, Q
+from django.utils import timezone
 from django.views.generic import DetailView, ListView
 
 from core.audit import AuditLog
@@ -33,6 +35,12 @@ class AuditLogListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, List
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = AuditLog.objects.aggregate(
+            total=Count("id"),
+            actors=Count("user", distinct=True),
+            today=Count("id", filter=Q(created_at__date=timezone.localdate())),
+        )
+        context["stats"] = _stats
         context["page_title"] = "Audit Log"
         context["filter_form"] = AuditFilterForm(self.request.GET or None)
         return context

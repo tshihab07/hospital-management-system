@@ -4,10 +4,15 @@
 {% block title %}{% trans "My health" %}{% endblock %}
 
 {% block portal_header %}
-<section class="mb-5 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-600 p-5 text-white shadow-md">
-  <p class="text-sm text-white/80">{% trans "Welcome back" %}</p>
-  <h1 class="font-display text-2xl font-bold">{{ patient.display_name }}</h1>
-  <p class="mt-1 font-mono text-xs text-white/80">{{ patient.uhid }}</p>
+<section class="mb-5 rounded-2xl bg-primary-600 p-5 text-white shadow-md dark:bg-primary-700">
+  <div class="flex items-center gap-4">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25"><i data-lucide="heart-pulse" class="h-6 w-6"></i></span>
+    <div class="min-w-0">
+      <p class="text-sm text-white/80">{% trans "Welcome back" %}</p>
+      <h1 class="truncate font-display text-2xl font-bold">{{ patient.display_name }}</h1>
+      <p class="mt-0.5 font-mono text-xs text-white/80">{{ patient.uhid }}</p>
+    </div>
+  </div>
 </section>
 {% endblock %}
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.contrib import messages
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -702,6 +703,14 @@ class JournalListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListV
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = JournalEntry.objects.aggregate(
+            total=Count("id"),
+            draft=Count("id", filter=Q(status="draft")),
+            posted=Count("id", filter=Q(status="posted")),
+            reversed=Count("id", filter=Q(status="reversed")),
+            debit=Sum("total_debit"),
+        )
+        context["stats"] = _stats
         context.update(
             {
                 "page_title": _("Journal entries"),
@@ -828,6 +837,16 @@ class ExpenseListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListV
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _today = timezone.localdate()
+        _stats = Expense.objects.aggregate(
+            total=Count("id"),
+            amount=Sum("amount"),
+            this_month=Count(
+                "id",
+                filter=Q(date__year=_today.year, date__month=_today.month),
+            ),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Expenses")
         return context
 
@@ -887,6 +906,16 @@ class VendorPaymentListView(
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _today = timezone.localdate()
+        _stats = VendorPayment.objects.aggregate(
+            total=Count("id"),
+            amount=Sum("amount"),
+            this_month=Count(
+                "id",
+                filter=Q(date__year=_today.year, date__month=_today.month),
+            ),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Vendor payments")
         return context
 
@@ -946,6 +975,12 @@ class PeriodListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListVi
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = AccountingPeriod.objects.aggregate(
+            total=Count("id"),
+            open_=Count("id", filter=Q(is_closed=False)),
+            closed=Count("id", filter=Q(is_closed=True)),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Accounting periods")
         return context
 

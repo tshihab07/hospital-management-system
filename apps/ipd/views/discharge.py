@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
@@ -27,8 +28,15 @@ class DischargeListView(
     def get(self, request, *args, **kwargs):
         status = request.GET.get("status", "")
         search = request.GET.get("search", "")
+        _stats = Admission.objects.aggregate(
+            discharge_requested=Count("id", filter=Q(status="discharge_requested")),
+            admitted=Count("id", filter=Q(status="admitted")),
+            discharged=Count("id", filter=Q(status="discharged")),
+            requested=Count("id", filter=Q(status="requested")),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Discharges"),
                 "admissions": selectors.discharge_worklist(
                     status=status, search=search

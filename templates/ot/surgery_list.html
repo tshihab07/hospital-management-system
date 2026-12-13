@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <div>
     <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Operation Theatre" %}</h1>
     <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Surgery scheduling, notes and OT utilisation." %}</p>
@@ -24,6 +24,14 @@
 {% endblock %}
 
 {% block content %}
+  {# KPI summary #}
+  <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Surgeries" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.total }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="scissors" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "All scheduled cases" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Scheduled" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.scheduled }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="calendar-clock" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Booked in theatre" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "In progress" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.in_progress }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><i data-lucide="activity" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Underway now" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Completed" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.completed }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i data-lucide="check-circle-2" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Finished cases" %}</p></div>
+  </div>
+
 <section class="mb-6 rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <div class="border-b border-slate-100 p-4 text-sm font-semibold text-slate-700 dark:border-slate-800 dark:text-slate-200">{% trans "Today's list" %}</div>
   {% if today %}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import CreateView, ListView, View
@@ -23,6 +24,12 @@ class LeaveTypeListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, Lis
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["stats"] = LeaveType.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+            paid=Count("id", filter=Q(is_paid=True)),
+            document_required=Count("id", filter=Q(requires_document=True)),
+        )
         context["page_title"] = _("Leave Types")
         return context
 
@@ -63,6 +70,13 @@ class LeaveListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListVie
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = LeaveRequest.objects.aggregate(
+            total=Count("id"),
+            pending=Count("id", filter=Q(status="pending")),
+            approved=Count("id", filter=Q(status="approved")),
+            rejected=Count("id", filter=Q(status="rejected")),
+        )
+        context["stats"] = _stats
         context["filter_form"] = self.filter_form
         context["page_title"] = _("Leave Requests")
         context["pending_count"] = selectors.pending_leave_count()

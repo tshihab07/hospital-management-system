@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <div>
     <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Leave Requests" %}</h1>
     <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
@@ -34,6 +34,14 @@
 {% endblock %}
 
 {% block content %}
+  {# KPI summary #}
+  <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Requests" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.total }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="calendar-off" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "All leave requests" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Pending" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.pending }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><i data-lucide="clock" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Awaiting approval" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Approved" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.approved }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i data-lucide="check-circle-2" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Leave granted" %}</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{% trans "Rejected" %}</p><p class="mt-1 font-display text-2xl font-bold tabular text-slate-800 dark:text-slate-100">{{ stats.rejected }}</p></div><span class="grid h-8 w-8 place-items-center rounded-lg bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300"><i data-lucide="x-circle" class="h-4 w-4"></i></span></div><p class="mt-2 text-[11px] text-slate-400">{% trans "Requests declined" %}</p></div>
+  </div>
+
 <section class="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <form method="get" class="grid grid-cols-1 gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:grid-cols-3 lg:items-end">
     {% for field in filter_form %}

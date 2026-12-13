@@ -4,9 +4,15 @@
 {% block title %}{% trans "My appointments" %}{% endblock %}
 
 {% block portal_header %}
-<div class="mb-4 flex items-center justify-between">
-  <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "My appointments" %}</h1>
-  <a href="{% url 'portal:appointment_book' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
+<div class="mb-5 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex items-center gap-4">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-50 text-primary-600 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20"><i data-lucide="calendar-days" class="h-6 w-6"></i></span>
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "My appointments" %}</h1>
+      <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Upcoming visits and appointment history." %}</p>
+    </div>
+  </div>
+  <a href="{% url 'portal:appointment_book' %}" class="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
     <i data-lucide="plus" class="h-4 w-4"></i> {% trans "Book" %}
   </a>
 </div>

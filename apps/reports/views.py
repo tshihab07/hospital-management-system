@@ -8,6 +8,7 @@ Views validate input, read through :mod:`apps.reports.selectors`, render via
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_date
@@ -210,6 +211,11 @@ class ScheduleListView(
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = ReportSchedule.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+        )
+        context["stats"] = _stats
         context["page_title"] = _("Report schedules")
         return context
 
@@ -318,6 +324,13 @@ class RunListView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, ListView)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        _stats = ReportRun.objects.aggregate(
+            total=Count("id"),
+            success=Count("id", filter=Q(status="success")),
+            failed=Count("id", filter=Q(status="failed")),
+            pending=Count("id", filter=Q(status="pending")),
+        )
+        context["stats"] = _stats
         context.update(
             {
                 "page_title": _("Report runs"),

@@ -11,7 +11,7 @@
 {% endblock %}
 
 {% block page_header %}
-<div class="mb-6">
+<div class="mb-6 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
   <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{{ page_title }}</h1>
   <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Basic profile, fees and department. Full HR profile arrives in a later phase." %}</p>
 </div>
@@ -26,33 +26,33 @@
 
   <div class="space-y-6">
     <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="mb-4 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Identity" %}</h2>
-      <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-3">
-        {% include "components/form_field.html" with field=form.name_en %}
-        {% include "components/form_field.html" with field=form.name_bn %}
-        {% include "components/form_field.html" with field=form.department %}
-        {% include "components/form_field.html" with field=form.qualification %}
-        {% include "components/form_field.html" with field=form.specialization %}
-        {% include "components/form_field.html" with field=form.bmdc_no %}
+      <div class="mb-5 flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="id-card" class="h-4 w-4"></i></span><h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Identity" %}</h2></div>
+      <div class="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+        {% include "components/form_field.html" with field=form.name_en wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.name_bn wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.department wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.qualification wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.specialization wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.bmdc_no wrapper_class="mb-0" %}
       </div>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="mb-4 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Contact & login" %}</h2>
-      <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-3">
-        {% include "components/form_field.html" with field=form.phone %}
-        {% include "components/form_field.html" with field=form.email %}
-        {% include "components/form_field.html" with field=form.user %}
+      <div class="mb-5 flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300"><i data-lucide="contact-round" class="h-4 w-4"></i></span><h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Contact & login" %}</h2></div>
+      <div class="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+        {% include "components/form_field.html" with field=form.phone wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.email wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.user wrapper_class="mb-0" %}
       </div>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="mb-4 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Fees & revenue share" %}</h2>
-      <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-3">
-        {% include "components/form_field.html" with field=form.consultation_fee %}
-        {% include "components/form_field.html" with field=form.followup_fee %}
-        {% include "components/form_field.html" with field=form.revenue_share_pct %}
-        {% include "components/form_field.html" with field=form.is_active %}
+      <div class="mb-5 flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i data-lucide="wallet" class="h-4 w-4"></i></span><h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Fees & revenue share" %}</h2></div>
+      <div class="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+        {% include "components/form_field.html" with field=form.consultation_fee wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.followup_fee wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.revenue_share_pct wrapper_class="mb-0" %}
+        {% include "components/form_field.html" with field=form.is_active wrapper_class="mb-0" %}
       </div>
     </section>
   </div>

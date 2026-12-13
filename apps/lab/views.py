@@ -7,6 +7,7 @@ Views validate input, delegate writes to :mod:`apps.lab.services`, reads to
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -19,11 +20,20 @@ from apps.masters.models import HospitalProfile
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from . import selectors, services
-from .forms import (AddendumForm, CollectSampleForm, LabOrderFilterForm,
-                    RadiologyFilterForm, RadiologyReportForm,
-                    RadiologyScheduleForm, RejectSampleForm, ReportRemarksForm,
-                    ResultEntryForm, ResultFilterForm, SampleFilterForm)
-from .models import LabResult, LabSample
+from .forms import (
+    AddendumForm,
+    CollectSampleForm,
+    LabOrderFilterForm,
+    RadiologyFilterForm,
+    RadiologyReportForm,
+    RadiologyScheduleForm,
+    RejectSampleForm,
+    ReportRemarksForm,
+    ResultEntryForm,
+    ResultFilterForm,
+    SampleFilterForm,
+)
+from .models import LabResult, LabSample, RadiologyRecord
 
 
 def _order(pk) -> LabOrder:
@@ -91,8 +101,16 @@ class SampleListView(
 
     def get(self, request, *args, **kwargs):
         data = request.GET
+        _stats = LabSample.objects.aggregate(
+            total=Count("id"),
+            pending=Count("id", filter=Q(status="pending")),
+            collected=Count("id", filter=Q(status="collected")),
+            in_process=Count("id", filter=Q(status="in_process")),
+            rejected=Count("id", filter=Q(status="rejected")),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Laboratory · Samples"),
                 "samples": selectors.sample_list(
                     q=data.get("q", ""), status=data.get("status", "")
@@ -165,8 +183,15 @@ class ResultListView(
 
     def get(self, request, *args, **kwargs):
         data = request.GET
+        _stats = LabResult.objects.aggregate(
+            total=Count("id"),
+            unverified=Count("id", filter=Q(is_verified=False)),
+            abnormal=Count("id", filter=Q(flag__in=["low", "high", "abnormal"])),
+            critical=Count("id", filter=Q(flag__in=["critical_low", "critical_high"])),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Laboratory · Results"),
                 "results": selectors.result_list(
                     q=data.get("q", ""),
@@ -364,8 +389,16 @@ class RadiologyListView(
 
     def get(self, request, *args, **kwargs):
         data = request.GET
+        _stats = RadiologyRecord.objects.aggregate(
+            total=Count("id"),
+            ordered=Count("id", filter=Q(status="ordered")),
+            scheduled=Count("id", filter=Q(status="scheduled")),
+            performed=Count("id", filter=Q(status="performed")),
+            reported=Count("id", filter=Q(status="reported")),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Radiology · Orders"),
                 "orders": selectors.radiology_order_list(
                     q=data.get("q", ""), status=data.get("status", "")

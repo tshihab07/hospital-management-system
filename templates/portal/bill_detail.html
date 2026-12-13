@@ -4,13 +4,14 @@
 {% block title %}{% trans "Bill" %} {{ bill.bill_no }}{% endblock %}
 
 {% block portal_header %}
-<div class="mb-4 flex items-center gap-3">
-  <a href="{% url 'portal:bills' %}" class="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-muted dark:hover:bg-slate-800">
+<div class="mb-5 flex items-center gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <a href="{% url 'portal:bills' %}" class="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-slate-500 transition hover:bg-muted hover:text-primary-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-primary-300" aria-label="{% trans 'Back to bills' %}">
     <i data-lucide="arrow-left" class="h-5 w-5"></i>
   </a>
-  <div>
-    <h1 class="font-mono text-xl font-bold text-slate-800 dark:text-slate-100">{{ bill.bill_no }}</h1>
-    <p class="text-xs text-slate-400">{{ bill.get_bill_type_display }} · {{ bill.created_at|ihms_date }}</p>
+  <span class="hidden h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-50 text-primary-600 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20 sm:grid"><i data-lucide="receipt" class="h-6 w-6"></i></span>
+  <div class="min-w-0">
+    <h1 class="truncate font-mono text-xl font-bold text-slate-800 dark:text-slate-100">{{ bill.bill_no }}</h1>
+    <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{{ bill.get_bill_type_display }} · {{ bill.created_at|ihms_date }}</p>
   </div>
 </div>
 {% endblock %}

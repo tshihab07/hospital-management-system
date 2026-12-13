@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import View
@@ -47,11 +48,17 @@ class ProblemListView(
     permission_required = "emr.view_problemlistentry"
 
     def _context(self, patient, form=None):
+        problems = ProblemListEntry.objects.filter(patient=patient).select_related(
+            "diagnosis"
+        )
         return {
             "page_title": _("Problem List · %(name)s") % {"name": patient.display_name},
             "patient": patient,
-            "problems": ProblemListEntry.objects.filter(patient=patient).select_related(
-                "diagnosis"
+            "problems": problems,
+            "stats": problems.aggregate(
+                total=Count("id"),
+                active=Count("id", filter=Q(is_active=True)),
+                resolved=Count("id", filter=Q(is_active=False)),
             ),
             "form": form or ProblemForm(),
         }
@@ -95,11 +102,20 @@ class AllergyListView(
     permission_required = "emr.view_allergy"
 
     def _context(self, patient, form=None):
+        allergies = Allergy.objects.filter(patient=patient)
         return {
             "page_title": _("Allergy Register · %(name)s")
             % {"name": patient.display_name},
             "patient": patient,
-            "allergies": Allergy.objects.filter(patient=patient),
+            "allergies": allergies,
+            "stats": allergies.aggregate(
+                total=Count("id"),
+                active=Count("id", filter=Q(is_active=True)),
+                high_risk=Count(
+                    "id",
+                    filter=Q(severity__in=["severe", "life_threatening"]),
+                ),
+            ),
             "form": form or AllergyForm(),
         }
 

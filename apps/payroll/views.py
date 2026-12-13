@@ -8,7 +8,7 @@ PDF uses WeasyPrint; the register and BEFTN file use :mod:`apps.payroll.exports`
 from __future__ import annotations
 
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import View
@@ -64,8 +64,16 @@ class RunListView(
         status = request.GET.get("status", "").strip()
         year_raw = request.GET.get("year", "").strip()
         year = int(year_raw) if year_raw.isdigit() else None
+        _stats = PayrollRun.objects.aggregate(
+            total=Count("id"),
+            draft=Count("id", filter=Q(status="draft")),
+            approved=Count("id", filter=Q(status="approved")),
+            paid=Count("id", filter=Q(status="paid")),
+            net=Sum("total_net"),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Payroll"),
                 "runs": selectors.run_list(status=status, year=year),
                 "status": status,
@@ -310,8 +318,16 @@ class AdjustmentListView(
 
     def get(self, request, *args, **kwargs):
         status = request.GET.get("status", "").strip()
+        _stats = SalaryAdjustment.objects.aggregate(
+            total=Count("id"),
+            pending=Count("id", filter=Q(status="pending")),
+            applied=Count("id", filter=Q(status="applied")),
+            posted=Count("id", filter=Q(status="posted")),
+            amount=Sum("amount"),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Salary adjustments"),
                 "adjustments": selectors.adjustment_list(status=status),
                 "status": status,
@@ -385,8 +401,14 @@ class TaxSlabListView(
     permission_required = VIEW_SLAB
 
     def get(self, request, *args, **kwargs):
+        _stats = TaxSlab.objects.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(is_active=True)),
+            years=Count("assessment_year", distinct=True),
+        )
         return self.render_to_response(
             {
+                "stats": _stats,
                 "page_title": _("Income-tax slabs"),
                 "slabs": selectors.tax_slabs(),
             }
