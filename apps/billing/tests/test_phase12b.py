@@ -285,3 +285,22 @@ def test_credit_note_created_via_view(client_logged):
     )
     assert resp.status_code == 302
     assert bill.credit_notes.count() == 1
+
+
+def test_post_lab_charges_targets_given_ipd_bill():
+    from apps.billing.models import BillType
+    from apps.lab.models import LabCharge
+    from apps.lab.tests import factories as lab_factories
+
+    patient = factories.make_patient()
+    ipd_bill = services.create_bill(patient, bill_type=BillType.IPD)
+    order = lab_factories.make_lab_order(
+        encounter=lab_factories.make_encounter(patient=patient)
+    )
+    LabCharge.objects.create(
+        order=order, test=order.items.first().test, amount="150.00"
+    )
+
+    posted = services.post_lab_charges(patient, bill=ipd_bill)
+    assert posted.pk == ipd_bill.pk
+    assert ipd_bill.items.filter(item_type="lab").count() == 1

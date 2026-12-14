@@ -10,6 +10,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import View
 from django.views.generic.base import TemplateResponseMixin
@@ -239,10 +240,10 @@ class PayslipPdfView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
     permission_required = VIEW_PAYSLIP
 
     def get(self, request, pk, *args, **kwargs):
-        from django.http import HttpResponse
         from django.template.loader import render_to_string
 
         from apps.masters.models import HospitalProfile
+        from core.pdf import pdf_response
 
         slip = get_object_or_404(Payslip.objects.select_related("run", "staff"), pk=pk)
         earnings, deductions = selectors.payslip_lines(slip)
@@ -253,17 +254,13 @@ class PayslipPdfView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
             "hospital": HospitalProfile.load(),
             "pdf_mode": True,
         }
-        try:
-            from weasyprint import HTML
-        except ImportError:  # pragma: no cover
-            return redirect("payroll:payslip_detail", pk=slip.pk)
         html = render_to_string("payroll/payslip_pdf.html", context, request=request)
-        pdf = HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = (
-            f'inline; filename="payslip-{slip.employee_code}-{slip.run.code}.pdf"'
+        return pdf_response(
+            html,
+            f"payslip-{slip.employee_code}-{slip.run.code}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse("payroll:payslip_detail", kwargs={"pk": slip.pk}),
         )
-        return response
 
 
 # ---------------------------------------------------------------------------

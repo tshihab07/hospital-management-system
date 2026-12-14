@@ -11,10 +11,19 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 logger = logging.getLogger(__name__)
+
+#: Passwords that must never be installed on a production superuser.
+WEAK_PASSWORDS = {
+    "",
+    "admin",
+    "password",
+    "change-me",
+    "change-me-to-a-long-random-string",
+}
 
 
 class Command(BaseCommand):
@@ -47,8 +56,32 @@ class Command(BaseCommand):
         password = options["password"] or settings.SUPER_ADMIN_PASSWORD
         email = options["email"] or settings.SUPER_ADMIN_EMAIL
 
-        if not username or not password:
-            self.stderr.write(self.style.ERROR("Username and password are required."))
+        if not username:
+            raise CommandError("ADMIN_USERNAME (or --username) is required.")
+
+        existing = User.objects.filter(username=username).first()
+
+        # Never install (or reset to) a known-weak password. If the account
+        # already exists we leave its password untouched and warn; if it does
+        # not exist the deploy must supply a real password, so fail loudly.
+        if password in WEAK_PASSWORDS or len(password) < 8:
+            if existing is None:
+                raise CommandError(
+                    "ADMIN_PASSWORD is missing or too weak. Set a strong "
+                    "password (>= 8 characters) in the production environment "
+                    "before creating the super admin."
+                )
+            self.stderr.write(
+                self.style.WARNING(
+                    f"Refusing to reset super admin '{username}' to a weak "
+                    "password; existing credentials were left unchanged."
+                )
+            )
+            logger.warning(
+                "Skipped password reset for super admin '%s' (weak/default "
+                "ADMIN_PASSWORD).",
+                username,
+            )
             return
 
         user, created = User.objects.get_or_create(

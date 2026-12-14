@@ -214,3 +214,129 @@ Format:
 - **Celery/Redis optional** with graceful fallback (`CELERY_TASK_ALWAYS_EAGER`).
 - **`docs/` is git-ignored** in the current `.gitignore`; if these docs must be
   version-controlled, the ignore rule needs revisiting (pending user call).
+
+## M-018 · P0 · Production guard checks were defined but never registered
+- **What:** `core/checks.py` registered `ihms.E001`/`ihms.W002`, but
+  `manage.py check` reported 0 issues even with a dev `SECRET_KEY` and
+  `VERCEL_ENV=production`, because the module was never imported.
+- **Why:** checks only exist once their module is imported; nothing imported
+  `core.checks` at startup.
+- **Fix:** `CoreConfig.ready()` now does `from . import checks  # noqa: F401`.
+- **Status:** ✅ corrected — prod check fails on dev `SECRET_KEY`, dev check clean.
+- **Preventive rule:** a checks module must be imported from `AppConfig.ready()`
+  (or the app's `__init__`); registration alone is not enough.
+
+## M-019 · P0 · PDFs rendered the Taka sign `৳` as a missing-glyph box
+- **What:** `pdftotext` showed `■1,050.00` in receipt/payslip/report PDFs.
+- **Why:** xhtml2pdf's bundled fonts (Helvetica/Times) lack U+09F3. The system
+  Noto/Lohit Bengali fonts also omit Latin glyphs, so they cannot be used as a
+  drop-in body font.
+- **Fix:** added `|bdt_pdf` and `rpt_cell_pdf`/`rpt_cell_at_pdf` which render
+  `Tk.` instead of `৳`; screen templates are unchanged.
+- **Status:** ✅ corrected — `Tk. 1,050.00` in every PDF.
+- **Preventive rule:** PDF templates must use ASCII-safe money filters; never
+  rely on a Unicode symbol that the renderer's built-in fonts may not carry.
+
+## M-020 · P0 · PDF templates referenced a non-existent `hospital.name`
+- **What:** prescription/lab/discharge/report PDFs crashed in
+  `filter_expression.resolve` because they used `hospital.name_en|default:hospital.name`
+  and `HospitalProfile` has no `name` field (only `name_en`/`name_bn`); EMR's
+  print view also never put `hospital` in the context.
+- **Why:** copied fallback chains assumed a legacy field name.
+- **Fix:** use `hospital.name_en|default:"Hospital"` and add
+  `context["hospital"] = HospitalProfile.load()` in `PrescriptionPrintView`.
+- **Status:** ✅ corrected — all PDFs return `%PDF`.
+- **Preventive rule:** template fallback arguments must reference fields that
+  actually exist; add `hospital` when a template renders a letterhead.
+
+## M-021 · P0 · The receipt PDF embedded the full application chrome
+- **What:** `billing/receipt_pdf` rendered `billing/receipt.html`, which extends
+  `layouts/app.html`, so the “PDF” contained the sidebar/header.
+- **Why:** the screen receipt was reused directly as the PDF source.
+- **Fix:** added standalone `templates/billing/receipt_pdf.html` (no layout
+  inheritance) with letterhead, patient/bill facts, amount in words, signature.
+- **Status:** ✅ corrected — receipt PDF is a clean single document.
+- **Preventive rule:** PDF templates must be standalone documents; never extend
+  an interactive layout.
+
+## M-022 · P0 · `deploy_check` failed locally because dev settings were treated as prod
+- **What:** running `deploy_check` with dev settings failed on `DEBUG=True` and
+  `ALLOWED_HOSTS=['*']`, making the command unusable outside production.
+- **Why:** settings checks did not distinguish guarded production from local runs.
+- **Fix:** when `PRODUCTION_GUARDS` is off those checks are warnings, not errors.
+- **Status:** ✅ corrected — local run reports warnings; guarded prod run enforces.
+
+## M-023 · P0 · Portal verification sandbox defaulted on, including production
+- **What:** `PORTAL_VERIFICATION_SANDBOX` defaulted to `DEBUG`, so a production
+  deploy with unset env would show one-time codes in the UI.
+- **Why:** the sandbox default was derived only from `DEBUG`.
+- **Fix:** `prod.py` forces the sandbox off unless explicitly enabled.
+- **Status:** ✅ corrected — prod reports `sandbox False`, dev still `True`.
+
+## M-024 · P0 · Super-admin seed accepted `admin`/short passwords
+- **What:** `seed_superadmin` created/reset the super user with any env password,
+  including `admin` (7 chars) from a copied `.env`.
+- **Why:** no strength guard on the seeded credential.
+- **Fix:** the command refuses missing/default/<8-char passwords and the
+  `ihms.W001` check warns when `ADMIN_PASSWORD` is weak.
+- **Status:** ✅ corrected — `--password admin` now exits with `CommandError`.
+- **Preventive rule:** bootstrap credentials must be validated like user input.
+
+## M-025 · P0 · Smoke test saw a released lab report whose order was soft-deleted
+- **What:** `LabReport` row `order_id=1` existed but `/lab/orders/1/report/pdf/`
+  returned 404 because `LabOrder` is a `SoftDeleteModel` and the default manager
+  hides deleted rows (the FK row survives a soft delete).
+- **Why:** test data was soft-deleted; this is expected behaviour, not a code
+  defect — the automated lab PDF test (with a live order) passes.
+- **Action:** documented; no code change. A later data-hygiene pass may hide
+  reports whose order is soft-deleted.
+- **Status:** ✅ understood (not a regression).
+
+## M-026 · P1 · Bed-catalogue sync raised `NameError: Ward`
+- **What:** `sync_bed_catalogue` referenced `Ward` without importing it from
+  `apps.ipd.models`, so the new sync test failed immediately.
+- **Why:** the function was added near the bottom of the service module while
+  the model import list still only had `Bed`.
+- **Fix:** added `Ward` to the `apps.ipd.models` import block.
+- **Status:** ✅ corrected — `apps/ipd` suite green.
+
+## M-027 · P1 · New availability slots bypassed overlap validation
+- **What:** duplicate/overlap validation in `AvailabilitySlot.clean()` never ran
+  for a new slot because the form set `doctor` only after `full_clean`.
+- **Why:** the FK was assigned in `AvailabilitySlotForm.__init__` via a custom
+  `doctor` kwarg but not copied onto `self.instance` before validation.
+- **Fix:** assign `self.instance.doctor = doctor` in the form constructor and
+  wrap save in `transaction.atomic()` with `IntegrityError` handling.
+- **Status:** ✅ corrected — duplicate posts now render a form error, not a 500.
+- **Preventive rule:** any model `clean()` that queries by an FK must have that
+  FK on the instance *before* `full_clean()`.
+
+## M-028 · P1 · Billing “post charges” buttons always posted to an OPD bill
+- **What:** `post_lab_charges`, `post_pharmacy_charges`, `post_ot_charges` and
+  `post_opd_charges` ignored the bill the user was viewing and opened/reused an
+  OPD bill, so charges clicked on an IPD invoice landed on a different bill.
+- **Why:** the service functions only accepted a `patient`, not a target bill.
+- **Fix:** added an optional `bill=` keyword; the bill-action view now passes
+  the current bill. Defaults are unchanged for callers that omit it.
+- **Status:** ✅ corrected — regression test posts a lab charge to an IPD bill.
+
+## M-029 · P1 · Portal credential/message UX was missing
+- **What:** provisioning existed only as a service; staff had no create/reset
+  button, no one-time printable slip, no portal message composer, and patients
+  had no inbox.
+- **Why:** Phase 15 left the portal UX unfinished (audit B9).
+- **Fix:** added one-time credential slip (session-scoped, never persisted),
+  provision/reset + compose views on the patient profile, `PortalMessage`
+  model, patient inbox on the notifications page, and portal links on the staff
+  login page and sidebar.
+- **Status:** ✅ corrected — `apps/portal` + `apps/patients` tests green.
+
+## M-030 · P1 · Credential slip 500'd because the session held a lazy translation
+- **What:** `request.session["portal_credential"]["action"]` stored a
+  `gettext_lazy` proxy, and the session serializer raised
+  `TypeError: Object of type __proxy__ is not JSON serializable`.
+- **Why:** the slip was built inside the view with `_("created")`/`_("reset")`
+  without forcing evaluation.
+- **Fix:** wrap the label in `str(...)` before storing it.
+- **Status:** ✅ corrected — portal provisioning regression test green.
+- **Preventive rule:** never store lazy translation objects in sessions/cache.

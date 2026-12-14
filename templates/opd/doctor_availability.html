@@ -48,9 +48,14 @@
               {% if slot.is_active %}{% trans "Active" as active_label %}{% status_badge active_label "success" %}{% else %}{% trans "Inactive" as inactive_label %}{% status_badge inactive_label "neutral" %}{% endif %}
             </td>
             <td class="px-4 py-3 text-right">
+              <a href="?edit={{ slot.pk }}" class="ml-1 inline-block align-middle text-slate-400 hover:text-primary-600" title="{% trans 'Edit' %}"><i data-lucide="pencil" class="h-4 w-4"></i></a>
               <form method="post" action="{% url 'opd:availability_toggle' slot.pk %}" class="inline">
                 {% csrf_token %}
                 <button type="submit" class="ml-1 align-middle text-slate-400 hover:text-primary-600" title="{% trans 'Toggle' %}"><i data-lucide="power" class="h-4 w-4"></i></button>
+              </form>
+              <form method="post" action="{% url 'opd:availability_delete' slot.pk %}" class="inline" onsubmit="return confirm('{% trans "Delete this availability block?" %}')">
+                {% csrf_token %}
+                <button type="submit" class="ml-1 align-middle text-slate-400 hover:text-red-600" title="{% trans 'Delete' %}"><i data-lucide="trash-2" class="h-4 w-4"></i></button>
               </form>
             </td>
           </tr>
@@ -65,19 +70,45 @@
     {% endif %}
   </section>
 
-  <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-    <h2 class="mb-4 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Add time block" %}</h2>
-    <form method="post" novalidate>
-      {% csrf_token %}
-      {% include "components/form_field.html" with field=form.weekday %}
-      {% include "components/form_field.html" with field=form.start_time %}
-      {% include "components/form_field.html" with field=form.end_time %}
-      {% include "components/form_field.html" with field=form.max_patients %}
-      {% include "components/form_field.html" with field=form.is_active %}
-      <button type="submit" class="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
-        <i data-lucide="plus" class="h-4 w-4"></i> {% trans "Add block" %}
-      </button>
-    </form>
-  </section>
+  <div class="space-y-6">
+    <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% if edit_slot %}{% trans "Edit time block" %}{% else %}{% trans "Add time block" %}{% endif %}</h2>
+        {% if edit_slot %}<a href="{% url 'opd:doctor_availability' doctor.pk %}" class="text-xs font-medium text-slate-400 hover:text-primary-600">{% trans "Cancel" %}</a>{% endif %}
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if edit_slot %}<input type="hidden" name="slot_id" value="{{ edit_slot.pk }}">{% endif %}
+        {% if form.non_field_errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+        {% include "components/form_field.html" with field=form.weekday %}
+        {% include "components/form_field.html" with field=form.start_time %}
+        {% include "components/form_field.html" with field=form.end_time %}
+        {% include "components/form_field.html" with field=form.max_patients %}
+        {% include "components/form_field.html" with field=form.is_active %}
+        <button type="submit" class="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
+          <i data-lucide="{% if edit_slot %}save{% else %}plus{% endif %}" class="h-4 w-4"></i> {% if edit_slot %}{% trans "Save changes" %}{% else %}{% trans "Add block" %}{% endif %}
+        </button>
+      </form>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <h2 class="mb-1 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Add the same block on several days" %}</h2>
+      <p class="mb-4 text-xs text-slate-400">{% trans "Overlapping days are skipped safely." %}</p>
+      <form method="post" action="{% url 'opd:availability_bulk_create' doctor.pk %}" novalidate>
+        {% csrf_token %}
+        {% if bulk_form.non_field_errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{% for error in bulk_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+        {% include "components/form_field.html" with field=bulk_form.weekdays %}
+        <div class="grid grid-cols-2 gap-3">
+          {% include "components/form_field.html" with field=bulk_form.start_time %}
+          {% include "components/form_field.html" with field=bulk_form.end_time %}
+        </div>
+        {% include "components/form_field.html" with field=bulk_form.max_patients %}
+        {% include "components/form_field.html" with field=bulk_form.is_active %}
+        <button type="submit" class="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-primary-200 bg-primary-50 px-4 text-sm font-medium text-primary-700 hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300">
+          <i data-lucide="calendar-plus" class="h-4 w-4"></i> {% trans "Add to selected days" %}
+        </button>
+      </form>
+    </section>
+  </div>
 </div>
 {% endblock %}

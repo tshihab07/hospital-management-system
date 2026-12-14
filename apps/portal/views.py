@@ -397,10 +397,10 @@ class LabReportPdfView(PortalPatientMixin, View):
         report = get_object_or_404(
             LabReport.objects.select_related("order__patient"), pk=pk
         )
+        from core.pdf import pdf_response
+
         if report.order.patient_id != self.patient.pk or not report.is_released:
             raise PermissionDenied(_("This report is not available."))
-        from weasyprint import HTML
-
         context = {
             "order": report.order,
             "report": report,
@@ -409,13 +409,15 @@ class LabReportPdfView(PortalPatientMixin, View):
             "pdf_mode": True,
         }
         html = render_to_string("lab/report_pdf.html", context, request=request)
-        pdf = HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
         services.log_portal_action(
             self.patient, PortalAction.DOWNLOAD, request=request, detail=report.report_no
         )
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = f'inline; filename="report-{report.report_no}.pdf"'
-        return response
+        return pdf_response(
+            html,
+            f"report-{report.report_no}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse("portal:lab_reports"),
+        )
 
 
 class DischargeSummaryListView(PortalPatientMixin, TemplateResponseMixin, View):
@@ -463,9 +465,9 @@ class DischargeSummaryDetailView(PortalPatientMixin, View):
 
 class DischargeSummaryPdfView(PortalPatientMixin, View):
     def get(self, request, pk, *args, **kwargs):
-        summary = _own_discharge_summary(self.patient, pk)
-        from weasyprint import HTML
+        from core.pdf import pdf_response
 
+        summary = _own_discharge_summary(self.patient, pk)
         context = {
             "admission": summary.admission,
             "discharge_summary": summary,
@@ -473,18 +475,18 @@ class DischargeSummaryPdfView(PortalPatientMixin, View):
             "pdf_mode": True,
         }
         html = render_to_string("ipd/discharge_summary.html", context, request=request)
-        pdf = HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
         services.log_portal_action(
             self.patient,
             PortalAction.DOWNLOAD,
             request=request,
             detail=f"discharge:{summary.pk}",
         )
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = (
-            f'inline; filename="discharge-{summary.admission.ip_number or summary.pk}.pdf"'
+        return pdf_response(
+            html,
+            f"discharge-{summary.admission.ip_number or summary.pk}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse("portal:discharge_summaries"),
         )
-        return response
 
 
 # ---------------------------------------------------------------------------
@@ -632,12 +634,24 @@ class NotificationPreferenceView(PortalPatientMixin, TemplateResponseMixin, View
         preference = selectors.notification_preference(self.patient)
         return NotificationPreferenceForm(instance=preference)
 
+    def _context(self, request, form=None):
+        return {
+            "page_title": _("Notifications"),
+            "form": form or self._form(request),
+            "portal_messages": selectors.patient_messages(self.patient)[:25],
+            "unread_messages": selectors.unread_message_count(self.patient),
+        }
+
     def get(self, request, *args, **kwargs):
-        return self.render_to_response(
-            {"page_title": _("Notifications"), "form": self._form(request)}
-        )
+        return self.render_to_response(self._context(request))
 
     def post(self, request, *args, **kwargs):
+        if request.POST.get("action") == "mark_read":
+            count = services.mark_portal_messages_read(
+                patient=self.patient, request=request
+            )
+            messages.success(request, _("%(n)s message(s) marked as read.") % {"n": count})
+            return redirect("portal:notifications")
         preference = selectors.notification_preference(self.patient)
         form = NotificationPreferenceForm(request.POST, instance=preference)
         if form.is_valid():
@@ -646,9 +660,7 @@ class NotificationPreferenceView(PortalPatientMixin, TemplateResponseMixin, View
             )
             messages.success(request, _("Notification preferences saved."))
             return redirect("portal:notifications")
-        return self.render_to_response(
-            {"page_title": _("Notifications"), "form": form}
-        )
+        return self.render_to_response(self._context(request, form))
 
 
 class RecordRequestListView(PortalPatientMixin, TemplateResponseMixin, View):

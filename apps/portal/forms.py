@@ -14,7 +14,8 @@ from apps.billing.gateways import GATEWAY_MODES
 from apps.opd.models import AppointmentType, AvailabilitySlot, Doctor
 from apps.patients.models import Patient
 
-from .models import MedicalRecordRequest, NotificationPreference
+from .models import (MedicalRecordRequest, NotificationPreference,
+                     PortalMessageKind)
 
 User = get_user_model()
 
@@ -272,3 +273,17 @@ class NotificationPreferenceForm(PortalFormMixin, forms.ModelForm):
             "email_enabled",
             "sms_enabled",
         ]
+
+
+class StaffPortalMessageForm(PortalFormMixin, forms.Form):
+    """Compose a message to a patient from the staff patient profile."""
+
+    kind = forms.ChoiceField(choices=PortalMessageKind.choices, initial=PortalMessageKind.GENERAL)
+    subject = forms.CharField(max_length=150)
+    body = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}))
+    deliver = forms.BooleanField(
+        required=False,
+        initial=True,
+        label=_("Also send by email/SMS"),
+        help_text=_("Delivery is attempted only when a provider is configured."),
+    )

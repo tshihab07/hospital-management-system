@@ -162,3 +162,46 @@ def test_create_record_request_is_logged():
     assert PatientPortalLog.objects.filter(
         patient=patient, action=PortalAction.RECORD_REQUEST
     ).exists()
+
+
+def test_staff_provision_creates_active_account_and_message():
+    from ..models import PortalMessage, PortalMessageKind
+
+    patient = factories.make_patient()
+    user, password = services.provision_portal_account(patient=patient)
+    assert user.is_active is True
+    assert user.check_password(password)
+    patient.refresh_from_db()
+    assert patient.portal_user_id == user.pk
+    message = PortalMessage.objects.get(patient=patient)
+    assert message.kind == PortalMessageKind.ACCOUNT
+    assert user.username in message.body
+
+
+def test_staff_provision_reset_changes_password_once():
+    from ..models import PortalMessage
+
+    patient, user = factories.make_portal_user()
+    old_hash = user.password
+    user2, password = services.provision_portal_account(patient=patient, reset=True)
+    assert user2.pk == user.pk
+    assert user2.password != old_hash
+    assert user2.check_password(password)
+    assert PortalMessage.objects.filter(patient=patient).count() == 1
+
+
+def test_send_portal_message_and_mark_read():
+    from ..models import PortalMessage
+
+    patient, _user = factories.make_portal_user()
+    message = services.send_portal_message(
+        patient=patient,
+        subject="Report ready",
+        body="Your report is ready to view.",
+        deliver=False,
+    )
+    assert PortalMessage.objects.filter(patient=patient, is_read=False).count() == 1
+    assert services.mark_portal_messages_read(patient=patient) == 1
+    message.refresh_from_db()
+    assert message.is_read is True
+    assert message.read_at is not None

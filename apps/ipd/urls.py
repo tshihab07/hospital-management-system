@@ -24,6 +24,21 @@ urlpatterns = [
         name="admission_detail",
     ),
     path(
+        "admissions/<int:pk>/approve/",
+        views.AdmissionApproveView.as_view(),
+        name="admission_approve",
+    ),
+    path(
+        "admissions/<int:pk>/reject/",
+        views.AdmissionRejectView.as_view(),
+        name="admission_reject",
+    ),
+    path(
+        "admissions/<int:pk>/cancel/",
+        views.AdmissionCancelView.as_view(),
+        name="admission_cancel",
+    ),
+    path(
         "admissions/<int:pk>/allocate/",
         views.BedAllocateView.as_view(),
         name="admission_allocate",
@@ -62,6 +77,11 @@ urlpatterns = [
     ),
     # Inpatient care & bed map
     path("bed-map/", views.BedMapView.as_view(), name="bed_map"),
+    path(
+        "bed-map/sync/",
+        views.BedCatalogueSyncView.as_view(),
+        name="bed_catalogue_sync",
+    ),
     path(
         "admissions/<int:pk>/nursing-note/",
         views.NursingNoteCreateView.as_view(),

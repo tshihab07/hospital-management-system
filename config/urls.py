@@ -23,6 +23,7 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.i18n import set_language
 
+from core import cron as core_cron
 from core import views as core_views
 
 urlpatterns = [
@@ -46,6 +47,7 @@ urlpatterns = [
     path("portal/", include("apps.portal.urls")),
     path("i18n/setlang/", set_language, name="set_language"),
     path("health/", core_views.health, name="health"),
+    path("cron/daily-accrual/", core_cron.daily_accrual, name="cron_daily_accrual"),
     path("", core_views.root_redirect, name="root"),
 ]
 

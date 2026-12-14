@@ -11,5 +11,6 @@ class CoreConfig(AppConfig):
     verbose_name = "Core"
 
     def ready(self) -> None:
-        """Register signal handlers when the app is ready."""
+        """Register signal handlers and deployment checks when the app is ready."""
+        from . import checks  # noqa: F401
         from . import signals  # noqa: F401

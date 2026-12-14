@@ -634,3 +634,139 @@ discharge panels), `bed_map` (ward grid with status dots/occupancy KPIs),
   with `Decimal(str(v))` to stay correct in both cases (see MISTAKES M-015).
 
 
+---
+
+## A1 — Production-readiness audit & upgrade decisions 🔄
+
+**Status:** audit complete, decisions locked. **Phase 0 complete and verified**
+(2026-12-14); Phase 1 in progress. Nothing committed.
+
+### Method
+- Read-only review of all 17 apps plus config, templates, tests and deploy setup;
+  three parallel deep audits (clinical, finance, operations) cross-checked against
+  the live code.
+- Baseline verification: `manage.py check` clean, `makemigrations --check` — no
+  changes, full pytest suite green, `manage.py check --deploy` (prod) — 0 issues,
+  every `template_name` file exists and every `{% url %}` name resolves.
+- Only side effect: one temporary doctor-availability slot created to reproduce
+  the duplicate-POST 500, then deleted. DB left unchanged.
+- Deliverable: `docs/UPGRADE_PLAN.md` — blockers, per-module findings with
+  `file:line` references, phased plan + rationale, open questions.
+
+### Headline blockers (full detail in UPGRADE_PLAN.md)
+- PDF rendering is unavailable on Vercel (`pyproject.toml` omits WeasyPrint) →
+  report PDF export 500s; receipt/lab/discharge/payslip silently redirect.
+- No scheduler/cron and eager Celery → scheduled reports, reminders, expiry/low-stock
+  alerts and IPD daily-charge accrual never run in production.
+- No bill/invoice print or PDF (only the money receipt is printable).
+- Admission has no approve/reject/cancel; a stray `REQUESTED` admission blocks the
+  patient from any future admission via the DB unique constraint.
+- Two bed domains: Master-Data `masters.Ward/Bed` vs live `ipd.Ward/Bed`; no UI
+  creates IPD beds, so the bed map cannot be configured in-app.
+- Production seeds `admin/admin` if env is unset and can silently fall back to SQLite.
+- Portal verification is sandbox-on by default (OTP shown in UI); portal is
+  undiscoverable and has no staff onboarding.
+- Lab/pharmacy/OT charges post to an OPD bill regardless of the target bill.
+
+### Decisions locked (2026-12-14)
+1. **PDF renderer:** use a pure-Python renderer **only if** it matches the current
+   PDFs in accuracy and professional look; otherwise use an external render service
+   (e.g. Gotenberg / headless Chrome). In all cases keep a guarded renderer with an
+   HTML print fallback so a missing backend never 500s.
+2. **Production domain:** `integratedhospitalms.vercel.app` is canonical. Wire
+   `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, secure cookies/SSL and absolute URLs for
+   it, while keeping Vercel preview hosts working.
+3. **Beds:** keep the Master-Data catalogue **separate** from IPD if it can be linked
+   cleanly (recommended: masters = definitions, IPD = allocation, joined by an
+   explicit mapping/sync); otherwise consolidate. Additive only — no destructive
+   migration and nothing removed.
+4. **Portal:** support **both** staff-provisioned and self-service onboarding. Keep the
+   email/SMS provider slot (operator will add credentials later; the app must not break
+   without them). Surface portal messages on the patient dashboard and the notifications
+   page, delivered by email/SMS when configured, otherwise in-app/console.
+5. **Billing:** **no** per-line VAT and **no** service price master for now — keep
+   bill-level VAT; improve line-item entry, invoice print/PDF and charge routing only.
+
+### Constraints
+- Additive upgrades only: nothing removed or downgraded; all existing behaviour
+  preserved and the app must stay runnable after every step.
+- Do **not** git-commit without explicit user approval.
+
+### Documentation gap
+- This log stops at B7 although B8–B16 (ICU, OT, Lab, Pharmacy, Billing, Accounting,
+  Payroll, Reports, Portal) shipped in code. Backfill from git/code is possible on
+  request.
+
+### Next
+- Begin Phase 0 (launch hardening) and Phase 1 (core workflow unblock) per
+  `docs/UPGRADE_PLAN.md`, starting with the PDF-renderer benchmark and the production
+  domain configuration.
+
+
+
+### Phase 0 — Launch hardening ✅ (2026-12-14)
+
+Implemented (all additive, uncommitted):
+- **PDF:** new `core/pdf.py` (`render_pdf`, `pdf_response`, `renderer_available`)
+  backed by `xhtml2pdf`; all call sites migrated; renderer failure falls back to
+  printable HTML. PDF templates rewritten as standalone table layouts (xhtml2pdf
+  ignores flexbox). Receipt got its own document template. Money in PDFs uses
+  `Tk.` (`|bdt_pdf`, `rpt_cell_pdf`) because the renderer fonts lack `৳`.
+- **Production config:** `PRODUCTION_DOMAIN=integratedhospitalms.vercel.app`
+  wired into `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS`/secure cookies/SSL while
+  keeping Vercel preview hosts; `PRODUCTION_GUARDS` from `VERCEL_ENV`/
+  `ENFORCE_PROD_GUARDS`; `SITE_URL`; portal sandbox forced off in prod.
+- **Checks:** `core/checks.py` (E001 insecure `SECRET_KEY`, W001 weak
+  `ADMIN_PASSWORD`, W002 portal sandbox in prod) registered via
+  `CoreConfig.ready()`. `seed_superadmin` rejects weak/default passwords.
+- **Build:** `vercel.json` always runs `collectstatic`; `migrate`, `seed_roles`,
+  `seed_superadmin`, `deploy_check` run only for the production target.
+  `deploy_check` verifies DB/migrations, static manifest, PDF render and key
+  templates; dev runs downgrade settings issues to warnings.
+- **Deps:** `weasyprint` → `xhtml2pdf==0.2.17` in `requirements.txt` and
+  `pyproject.toml`.
+- **Formatting:** `amount_in_words()` + `bdt_words` for receipt amount-in-words.
+
+Verification: `manage.py check` clean; prod `check` clean with real env; prod
+check fails on dev `SECRET_KEY`; `makemigrations --check` clean; full pytest
+green (561 tests); receipt/payslip/prescription/discharge/report PDFs all return
+valid `%PDF`; lab/portal PDFs covered by their tests. Issues → MISTAKES M-018…M-025.
+
+Still to do for launch (not Phase 0 code): off-host backups + log retention,
+real email/SMS provider credentials, and the Phase 1 workflow items below.
+
+### Phase 1 — Core workflow unblock 🚧 (2026-12-14)
+
+Implemented (all additive, uncommitted):
+- **Admission state machine (item 6):** `APPROVED` status, `cancelled_at`/
+  `cancel_reason`, approve/reject/cancel services + views + UI; `REQUESTED` and
+  `APPROVED` admissions are both allocatable. Migration `ipd/0002`.
+- **Bed model (item 7):** `ipd.Ward.master_ward` / `ipd.Bed.master_bed` one-to-one
+  links to Master Data; `sync_bed_catalogue()` upserts IPD rows from masters
+  without changing live bed status or deleting rows; “Sync from master data”
+  and manage/shortcut actions on the bed map; occupied beds link to the
+  inpatient record, pending admissions show in a sidebar block. Migration
+  `ipd/0003`.
+- **Doctor availability (item 8):** in-model overlap validation, form-level
+  duplicate handling with non-field errors, edit/delete, and multi-day bulk
+  add that skips overlaps safely.
+- **Portal onboarding (item 9):** staff create/reset portal login, one-time
+  printable credential slip, `PortalMessage` inbox + compose, portal links on
+  the staff login page and sidebar, stale “Phase 15” copy removed. Migration
+  `portal/0002`, `patients/0002`.
+- **Billing (item 10, scoped to user decision):** invoice HTML + PDF with
+  amount-in-words, signatory block, VAT/BIN; charge-posting actions now target
+  the bill being viewed instead of always an OPD bill. No per-line VAT UI or
+  service price master added.
+- **IPD accrual (item 11):** idempotent `accrue_daily_charges` exposed via
+  `/cron/daily-accrual/` (bearer `CRON_SECRET`) and a Vercel Cron entry at
+  18:30 UTC (00:30 BST), plus the `accrue_daily_charges` management command.
+
+Verification: `manage.py check` clean; `makemigrations --check` clean; full
+pytest green (580 tests). Issues → MISTAKES M-026…M-029.
+
+**Operator action for cron:** set a random `CRON_SECRET` in the Vercel
+production environment. Vercel Cron sends it automatically as
+`Authorization: Bearer <CRON_SECRET>`. Without it the endpoint returns 401 in
+production (dev/DEBUG still allows the local smoke test). Apply the four new
+migrations on the next deploy (`ipd 0002/0003`, `portal 0002`, `patients 0002`).

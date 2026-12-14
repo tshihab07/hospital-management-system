@@ -62,7 +62,7 @@ def ward_bed_map(*, ward_type: str = ""):
     wards = wards.prefetch_related("beds").order_by("name")
 
     occupied_beds = {
-        a.bed_id: a.patient.display_name
+        a.bed_id: a
         for a in Admission.objects.filter(
             status__in=[
                 AdmissionStatus.ADMITTED,
@@ -76,7 +76,8 @@ def ward_bed_map(*, ward_type: str = ""):
     for ward in wards:
         beds = []
         for bed in ward.beds.all():
-            occupied = bed.status == BedStatus.OCCUPIED and bed.id in occupied_beds
+            occupant = occupied_beds.get(bed.id)
+            occupied = bed.status == BedStatus.OCCUPIED and occupant is not None
             beds.append(
                 {
                     "id": bed.pk,
@@ -85,7 +86,8 @@ def ward_bed_map(*, ward_type: str = ""):
                     "status_display": bed.get_status_display(),
                     "daily_rate": bed.daily_rate,
                     "occupied": occupied,
-                    "current_patient": occupied_beds.get(bed.id, ""),
+                    "current_patient": occupant.patient.display_name if occupant else "",
+                    "admission_id": occupant.pk if occupant else None,
                     "css": (
                         "border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-500/10"
                         if occupied
@@ -117,6 +119,17 @@ def ward_bed_map(*, ward_type: str = ""):
             }
         )
     return result
+
+
+def pending_admission_advice(*, limit: int = 12):
+    """Admission requests waiting for approval or a bed (bed-map sidebar)."""
+    return (
+        Admission.objects.filter(
+            status__in=[AdmissionStatus.REQUESTED, AdmissionStatus.APPROVED]
+        )
+        .select_related("patient", "doctor")
+        .order_by("created_at")[:limit]
+    )
 
 
 def bed_kpis():

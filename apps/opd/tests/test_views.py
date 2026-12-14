@@ -218,3 +218,61 @@ def test_availability_add_slot(admin):
     )
     assert response.status_code == 302
     assert AvailabilitySlot.objects.filter(doctor=doctor, weekday=2).exists()
+
+
+def test_availability_duplicate_shows_form_error_not_500(admin):
+    doctor = _doctor()
+    _slot(doctor, 2)
+    response = admin.post(
+        reverse("opd:doctor_availability", args=[doctor.pk]),
+        {
+            "weekday": 2,
+            "start_time": "09:00",
+            "end_time": "11:00",
+            "max_patients": 8,
+            "is_active": "on",
+        },
+    )
+    assert response.status_code == 200
+    assert b"overlaps" in response.content
+
+
+def test_availability_edit_and_delete(admin):
+    doctor = _doctor()
+    slot = _slot(doctor, 2)
+    response = admin.post(
+        reverse("opd:doctor_availability", args=[doctor.pk]),
+        {
+            "slot_id": slot.pk,
+            "weekday": 3,
+            "start_time": "11:00",
+            "end_time": "13:00",
+            "max_patients": 6,
+            "is_active": "on",
+        },
+    )
+    assert response.status_code == 302
+    slot.refresh_from_db()
+    assert slot.weekday == 3
+    assert slot.max_patients == 6
+
+    response = admin.post(reverse("opd:availability_delete", args=[slot.pk]))
+    assert response.status_code == 302
+    assert not AvailabilitySlot.objects.filter(pk=slot.pk).exists()
+
+
+def test_availability_bulk_add_skips_overlaps(admin):
+    doctor = _doctor()
+    _slot(doctor, 0)  # Monday 09:00–13:00 overlaps the bulk block
+    response = admin.post(
+        reverse("opd:availability_bulk_create", args=[doctor.pk]),
+        {
+            "weekdays": ["0", "1", "2"],
+            "start_time": "10:00",
+            "end_time": "12:00",
+            "max_patients": 5,
+            "is_active": "on",
+        },
+    )
+    assert response.status_code == 302
+    assert AvailabilitySlot.objects.filter(doctor=doctor).count() == 3

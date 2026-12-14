@@ -1,7 +1,8 @@
 """Patient views."""
 
-from .detail import (PatientDeleteView, PatientDetailView, PatientRestoreView,
-                     PatientUpdateView)
+from .detail import (PatientDeleteView, PatientDetailView,
+                     PatientPortalMessageView, PatientPortalProvisionView,
+                     PatientRestoreView, PatientUpdateView)
 from .documents import DocumentCreateView, DocumentDeleteView
 from .list import PatientExportView, PatientListView
 from .merge import PatientMergeView
@@ -15,6 +16,8 @@ __all__ = [
     "PatientUpdateView",
     "PatientDeleteView",
     "PatientRestoreView",
+    "PatientPortalProvisionView",
+    "PatientPortalMessageView",
     "DocumentCreateView",
     "DocumentDeleteView",
     "PatientMergeView",

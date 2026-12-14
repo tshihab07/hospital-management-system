@@ -11,10 +11,10 @@ from django.views.generic.base import TemplateResponseMixin
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from .. import selectors, services
-from ..forms import (AdmissionFilterForm, AdmissionForm, BedAllocateForm,
-                     BedTransferForm, ClearanceForm, DischargeRequestForm,
-                     DischargeSummaryForm, IntakeOutputForm, MarForm,
-                     NursingNoteForm)
+from ..forms import (AdmissionDecisionForm, AdmissionFilterForm, AdmissionForm,
+                     BedAllocateForm, BedTransferForm, ClearanceForm,
+                     DischargeRequestForm, DischargeSummaryForm,
+                     IntakeOutputForm, MarForm, NursingNoteForm)
 from ..models import Admission, FluidType
 
 
@@ -119,6 +119,7 @@ class AdmissionDetailView(
                 ),
             },
             "transfers": selectors.recent_transfers(admission),
+            "decision_form": AdmissionDecisionForm(),
             "allocate_form": BedAllocateForm(),
             "transfer_form": BedTransferForm(),
             "discharge_request_form": DischargeRequestForm(),
@@ -132,6 +133,66 @@ class AdmissionDetailView(
     def get(self, request, *args, **kwargs):
         admission = _admission(kwargs["pk"])
         return self.render_to_response(self._context(admission))
+
+
+class AdmissionApproveView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
+    permission_required = "ipd.change_admission"
+
+    def post(self, request, *args, **kwargs):
+        admission = _admission(kwargs["pk"])
+        try:
+            services.approve_admission(
+                admission=admission, actor=request.user, request=request
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, _("Admission advice approved."))
+        return redirect("ipd:admission_detail", pk=admission.pk)
+
+
+class AdmissionRejectView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
+    permission_required = "ipd.change_admission"
+
+    def post(self, request, *args, **kwargs):
+        admission = _admission(kwargs["pk"])
+        form = AdmissionDecisionForm(request.POST)
+        if not form.is_valid() or not form.cleaned_data.get("reason", "").strip():
+            messages.error(request, _("Please give a reason for rejecting the advice."))
+            return redirect("ipd:admission_detail", pk=admission.pk)
+        try:
+            services.reject_admission(
+                admission=admission,
+                reason=form.cleaned_data["reason"].strip(),
+                actor=request.user,
+                request=request,
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, _("Admission advice rejected."))
+        return redirect("ipd:admission_detail", pk=admission.pk)
+
+
+class AdmissionCancelView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
+    permission_required = "ipd.change_admission"
+
+    def post(self, request, *args, **kwargs):
+        admission = _admission(kwargs["pk"])
+        form = AdmissionDecisionForm(request.POST)
+        reason = form.cleaned_data.get("reason", "").strip() if form.is_valid() else ""
+        try:
+            services.cancel_admission(
+                admission=admission,
+                reason=reason,
+                actor=request.user,
+                request=request,
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, _("Admission cancelled."))
+        return redirect("ipd:admission_detail", pk=admission.pk)
 
 
 class BedAllocateView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):

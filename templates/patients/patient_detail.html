@@ -66,6 +66,32 @@
 {% endblock %}
 
 {% block content %}
+{% if portal_credential %}
+<section id="portal-credential-slip" class="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm print:border-none print:bg-white dark:border-amber-500/30 dark:bg-amber-500/10">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <h2 class="font-display text-lg font-bold text-slate-800 dark:text-slate-100">{% trans "Patient portal credential slip" %}</h2>
+      <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{% trans "Give this slip to the patient. The temporary password cannot be shown again." %}</p>
+    </div>
+    <div class="flex items-center gap-2 print:hidden">
+      <button type="button" onclick="window.print()" class="inline-flex h-9 items-center gap-2 rounded-[10px] border border-amber-300 bg-white px-3 text-sm font-medium text-amber-700 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-slate-900 dark:text-amber-300">
+        <i data-lucide="printer" class="h-4 w-4"></i> {% trans "Print" %}
+      </button>
+      <button type="button" onclick="document.getElementById('portal-credential-slip').remove()" class="inline-flex h-9 items-center gap-2 rounded-[10px] border border-slate-300 bg-white px-3 text-sm font-medium text-slate-600 hover:bg-muted dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+        {% trans "Dismiss" %}
+      </button>
+    </div>
+  </div>
+  <dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div><dt class="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{% trans "Patient" %}</dt><dd class="text-sm text-slate-800 dark:text-slate-100">{{ portal_credential.name }} · {{ portal_credential.uhid }}</dd></div>
+    <div><dt class="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{% trans "Account" %}</dt><dd class="text-sm text-slate-800 dark:text-slate-100">{{ portal_credential.action }}</dd></div>
+    <div><dt class="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{% trans "Username" %}</dt><dd class="font-mono text-sm font-semibold text-slate-800 dark:text-slate-100">{{ portal_credential.username }}</dd></div>
+    <div><dt class="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{% trans "Temporary password" %}</dt><dd class="font-mono text-sm font-semibold text-slate-800 dark:text-slate-100">{{ portal_credential.password }}</dd></div>
+  </dl>
+  <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{% trans "Portal address" %}: <span class="font-mono">{{ request.scheme }}://{{ request.get_host }}{% url 'portal:login' %}</span></p>
+</section>
+{% endif %}
+
 {# Fact strip #}
 <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
   <div class="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -199,11 +225,64 @@
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="mb-3 font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Portal account" %}</h2>
-      {% if patient.portal_user %}
-      <p class="text-sm text-slate-600 dark:text-slate-300">{{ patient.portal_user.username }}</p>
-      {% else %}
-      <p class="text-sm text-slate-400">{% trans "No portal account yet. Patient portal arrives in Phase 15." %}</p>
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Portal account" %}</h2>
+        {% if portal_user %}{% status_badge "Linked" "success" %}{% else %}{% status_badge "Not linked" "muted" %}{% endif %}
+      </div>
+      {% if can_change and not patient.is_deleted %}
+        {% if portal_user %}
+        <p class="text-sm text-slate-600 dark:text-slate-300">{{ portal_user.username }}</p>
+        <p class="text-xs text-slate-400">{% if portal_user.is_active %}{% trans "Verified and active" %}{% else %}{% trans "Awaiting e-mail/phone verification" %}{% endif %}</p>
+        <form method="post" action="{% url 'patients:portal_provision' patient.pk %}" class="mt-3" onsubmit="return confirm('{% trans "Reset this portal password?" %}')">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="reset">
+          <button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-slate-200 px-4 text-sm font-medium text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300">
+            <i data-lucide="key-round" class="h-4 w-4"></i> {% trans "Reset temporary password" %}
+          </button>
+        </form>
+        {% else %}
+        <p class="mb-3 text-sm text-slate-400">{% trans "No portal account yet. Create one and hand the temporary password to the patient." %}</p>
+        <form method="post" action="{% url 'patients:portal_provision' patient.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600">
+            <i data-lucide="user-plus" class="h-4 w-4"></i> {% trans "Create portal account" %}
+          </button>
+        </form>
+        {% endif %}
+      {% elif portal_user %}
+      <p class="text-sm text-slate-600 dark:text-slate-300">{{ portal_user.username }}</p>
+      {% endif %}
+
+      {% if portal_messages %}
+      <div class="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{% trans "Recent messages" %}</h3>
+        <ul class="space-y-2">
+          {% for message in portal_messages %}
+          <li class="rounded-[10px] border border-slate-100 p-3 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate text-sm font-medium text-slate-700 dark:text-slate-200">{{ message.subject }}</span>
+              {% if message.is_read %}{% status_badge "Read" "muted" %}{% else %}{% status_badge "Unread" "info" %}{% endif %}
+            </div>
+            <p class="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{{ message.body }}</p>
+            <p class="mt-1 text-[11px] text-slate-400">{{ message.get_kind_display }} · {{ message.created_at|ihms_datetime }}{% if message.email_sent %} · {% trans "emailed" %}{% endif %}{% if message.sms_sent %} · {% trans "SMS" %}{% endif %}</p>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if can_change and not patient.is_deleted %}
+      <form method="post" action="{% url 'patients:portal_message' patient.pk %}" class="mt-5 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+        {% csrf_token %}
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">{% trans "Send a message" %}</h3>
+        <div>{{ portal_message_form.kind }}</div>
+        <div>{{ portal_message_form.subject }}</div>
+        <div>{{ portal_message_form.body }}</div>
+        <div class="flex items-center gap-2 text-sm text-slate-500">{{ portal_message_form.deliver }} <span>{{ portal_message_form.deliver.label }}</span></div>
+        <button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-primary-200 bg-primary-50 px-4 text-sm font-medium text-primary-700 hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300">
+          <i data-lucide="send" class="h-4 w-4"></i> {% trans "Send to portal" %}
+        </button>
+      </form>
       {% endif %}
     </section>
   </div>

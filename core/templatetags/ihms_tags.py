@@ -5,7 +5,12 @@ from __future__ import annotations
 from django import template
 
 from core.permissions import user_has_any_perm, user_has_perms
-from core.utils.formatting import format_date, format_datetime, format_money
+from core.utils.formatting import (
+    amount_in_words,
+    format_date,
+    format_datetime,
+    format_money,
+)
 
 register = template.Library()
 
@@ -14,6 +19,23 @@ register = template.Library()
 def bdt(value, symbol: bool = True) -> str:
     """Render a value as BDT currency (``৳1,234.00``)."""
     return format_money(value, symbol=bool(symbol))
+
+
+@register.filter(name="bdt_words")
+def bdt_words(value) -> str:
+    """Render a value as English words on the lakh/crore scale."""
+    return amount_in_words(value)
+
+
+@register.filter(name="bdt_pdf")
+def bdt_pdf(value) -> str:
+    """Render a value for PDFs, using ``Tk.`` instead of the ``৳`` glyph.
+
+    xhtml2pdf's built-in fonts do not contain U+09F3 (the Taka sign), so a
+    literal ``৳`` renders as a missing-glyph box. ``Tk.`` is the conventional
+    Bangladeshi invoice notation and is safe in every font.
+    """
+    return format_money(value).replace("৳", "Tk. ")
 
 
 @register.filter(name="ihms_date")

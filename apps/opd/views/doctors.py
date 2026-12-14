@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext_lazy as _
@@ -12,7 +14,8 @@ from django.views.generic.base import TemplateResponseMixin
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
 from .. import selectors
-from ..forms import WEEKDAYS, AvailabilitySlotForm, DoctorForm
+from ..forms import (WEEKDAYS, AvailabilityBulkForm, AvailabilitySlotForm,
+                     DoctorForm)
 from ..models import AvailabilitySlot, Doctor
 
 
@@ -91,26 +94,59 @@ class DoctorAvailabilityView(
     def get_doctor(self):
         return get_object_or_404(Doctor, pk=self.kwargs["pk"])
 
-    def get_context(self, doctor, form=None):
+    def get_context(self, doctor, form=None, edit_slot=None):
         return {
             "page_title": _("Availability · %(doctor)s") % {"doctor": doctor.name_en},
             "doctor": doctor,
             "slots": selectors.doctor_slots(doctor),
             "form": form or AvailabilitySlotForm(doctor=doctor),
+            "bulk_form": AvailabilityBulkForm(),
+            "edit_slot": edit_slot,
             "weekdays": WEEKDAYS,
         }
 
     def get(self, request, *args, **kwargs):
-        return self.render_to_response(self.get_context(self.get_doctor()))
+        doctor = self.get_doctor()
+        edit_slot = None
+        edit_id = request.GET.get("edit")
+        if edit_id:
+            edit_slot = get_object_or_404(AvailabilitySlot, pk=edit_id, doctor=doctor)
+        form = (
+            AvailabilitySlotForm(instance=edit_slot, doctor=doctor)
+            if edit_slot is not None
+            else None
+        )
+        return self.render_to_response(self.get_context(doctor, form, edit_slot))
 
     def post(self, request, *args, **kwargs):
         doctor = self.get_doctor()
-        form = AvailabilitySlotForm(request.POST, doctor=doctor)
+        slot_id = request.POST.get("slot_id")
+        instance = None
+        if slot_id:
+            instance = get_object_or_404(
+                AvailabilitySlot, pk=slot_id, doctor=doctor
+            )
+        form = AvailabilitySlotForm(request.POST, instance=instance, doctor=doctor)
         if form.is_valid():
-            form.save()
-            messages.success(request, _("Availability block added."))
-            return redirect("opd:doctor_availability", pk=doctor.pk)
-        return self.render_to_response(self.get_context(doctor, form))
+            try:
+                with transaction.atomic():
+                    form.save()
+            except IntegrityError:
+                form.add_error(
+                    None,
+                    _("A block starting at this time already exists for this day."),
+                )
+            else:
+                messages.success(
+                    request,
+                    _("Availability block updated.")
+                    if instance is not None
+                    else _("Availability block added."),
+                )
+                return redirect("opd:doctor_availability", pk=doctor.pk)
+        return self.render_to_response(
+            self.get_context(doctor, form, edit_slot=instance)
+        )
 
 
 class AvailabilityToggleView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
@@ -122,6 +158,65 @@ class AvailabilityToggleView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
         slot.save(update_fields=["is_active", "updated_at"])
         messages.success(request, _("Availability block updated."))
         return redirect("opd:doctor_availability", pk=slot.doctor_id)
+
+
+class AvailabilityDeleteView(
+    IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View
+):
+    permission_required = "opd.change_doctor"
+
+    def post(self, request, *args, **kwargs):
+        slot = get_object_or_404(AvailabilitySlot, pk=kwargs["pk"])
+        doctor_id = slot.doctor_id
+        slot.delete()
+        messages.success(request, _("Availability block deleted."))
+        return redirect("opd:doctor_availability", pk=doctor_id)
+
+
+class AvailabilityBulkCreateView(
+    IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View
+):
+    permission_required = "opd.change_doctor"
+
+    def post(self, request, *args, **kwargs):
+        doctor = get_object_or_404(Doctor, pk=kwargs["pk"])
+        form = AvailabilityBulkForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, _("Please review the bulk time block."))
+            return redirect("opd:doctor_availability", pk=doctor.pk)
+
+        data = form.cleaned_data
+        created = skipped = 0
+        for weekday in data["weekdays"]:
+            slot = AvailabilitySlot(
+                doctor=doctor,
+                weekday=int(weekday),
+                start_time=data["start_time"],
+                end_time=data["end_time"],
+                max_patients=data["max_patients"],
+                is_active=data["is_active"],
+            )
+            try:
+                with transaction.atomic():
+                    slot.full_clean()
+                    slot.save()
+            except (ValidationError, IntegrityError):
+                skipped += 1
+            else:
+                created += 1
+
+        if created:
+            messages.success(
+                request,
+                _("%(n)s availability block(s) added.") % {"n": created},
+            )
+        if skipped:
+            messages.warning(
+                request,
+                _("%(n)s day(s) skipped because an overlapping block exists.")
+                % {"n": skipped},
+            )
+        return redirect("opd:doctor_availability", pk=doctor.pk)
 
 
 def reverse_doctor_availability(pk: int) -> str:

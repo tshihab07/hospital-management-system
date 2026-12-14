@@ -72,6 +72,10 @@ class AvailabilitySlotForm(StyledFormMixin, forms.ModelForm):
     def __init__(self, *args, doctor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.doctor = doctor
+        if doctor is not None:
+            # Set the instance FK before validation so ``AvailabilitySlot.clean``
+            # can run its duplicate/overlap query for *new* blocks too.
+            self.instance.doctor = doctor
 
     def save(self, commit=True):
         instance = super().save(commit=False)
@@ -80,6 +84,34 @@ class AvailabilitySlotForm(StyledFormMixin, forms.ModelForm):
         if commit:
             instance.save()
         return instance
+
+
+class AvailabilityBulkForm(StyledFormMixin, forms.Form):
+    """Create the same time block on several weekdays at once."""
+
+    weekdays = forms.MultipleChoiceField(
+        choices=Weekday.choices,
+        widget=forms.CheckboxSelectMultiple,
+        label=_("Days"),
+    )
+    start_time = forms.TimeField(
+        label=_("Start time"), widget=forms.TimeInput(attrs={"type": "time"})
+    )
+    end_time = forms.TimeField(
+        label=_("End time"), widget=forms.TimeInput(attrs={"type": "time"})
+    )
+    max_patients = forms.IntegerField(
+        min_value=1, initial=10, label=_("Max patients per block")
+    )
+    is_active = forms.BooleanField(required=False, initial=True, label=_("Active"))
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("start_time")
+        end = cleaned.get("end_time")
+        if start and end and end <= start:
+            raise forms.ValidationError(_("End time must be after start time."))
+        return cleaned
 
 
 class AppointmentBookingForm(StyledFormMixin, forms.Form):

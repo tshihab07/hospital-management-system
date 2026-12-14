@@ -7,6 +7,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import DetailView, ListView, View
 from django.views.generic.base import TemplateResponseMixin
@@ -240,26 +241,25 @@ class PrescriptionPdfView(
         ).prefetch_related("items__drug")
 
     def get(self, request, *args, **kwargs):
-        self.object = self.get_object()
-        try:
-            from weasyprint import HTML
-        except ImportError:  # pragma: no cover - defensive
-            messages.error(request, _("PDF generation is unavailable."))
-            return redirect("emr:prescription_print", pk=self.object.pk)
+        from core.pdf import pdf_response
 
+        self.object = self.get_object()
         context = self.get_context_data(object=self.object)
+        context["hospital"] = HospitalProfile.load()
         context["pdf_mode"] = True
         html = render_to_string(
             "emr/prescription_print.html",
             context,
             request=request,
         )
-        pdf = HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = (
-            f'inline; filename="prescription-{self.object.pk}.pdf"'
+        return pdf_response(
+            html,
+            f"prescription-{self.object.pk}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse(
+                "emr:prescription_print", kwargs={"pk": self.object.pk}
+            ),
         )
-        return response
 
 
 # ---------------------------------------------------------------------------

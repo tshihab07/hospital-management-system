@@ -4,7 +4,8 @@ from .appointments import (AppointmentBookingView, AppointmentCancelView,
                            AppointmentDetailView, AppointmentListView,
                            AppointmentRescheduleView, AppointmentStatusView,
                            QueueView)
-from .doctors import (AvailabilityToggleView, DoctorAvailabilityView,
+from .doctors import (AvailabilityBulkCreateView, AvailabilityDeleteView,
+                      AvailabilityToggleView, DoctorAvailabilityView,
                       DoctorCreateView, DoctorListView, DoctorUpdateView)
 
 __all__ = [
@@ -15,6 +16,8 @@ __all__ = [
     "AppointmentRescheduleView",
     "AppointmentStatusView",
     "QueueView",
+    "AvailabilityBulkCreateView",
+    "AvailabilityDeleteView",
     "AvailabilityToggleView",
     "DoctorAvailabilityView",
     "DoctorCreateView",

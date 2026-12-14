@@ -45,6 +45,18 @@ class PatientDetailView(
             "age": patient.age,
             "portal_linked": bool(patient.portal_user_id),
         }
+        # Portal block: account state, recent messages, and the compose form.
+        from apps.portal import selectors as portal_selectors
+        from apps.portal.forms import StaffPortalMessageForm
+
+        context["portal_user"] = patient.portal_user
+        context["portal_messages"] = portal_selectors.patient_messages(patient)[:8]
+        context["portal_message_form"] = StaffPortalMessageForm()
+        # One-time credential slip: set by the provision view, consumed here so
+        # the temporary password is never stored or re-displayed later.
+        credential = self.request.session.pop("portal_credential", None)
+        if credential and credential.get("patient") == patient.pk:
+            context["portal_credential"] = credential
         return context
 
 
@@ -106,4 +118,84 @@ class PatientRestoreView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, Vi
             return redirect("patients:list")
         services.restore_patient(instance=patient, actor=request.user, request=request)
         messages.success(request, _("Patient restored."))
+        return redirect(reverse("patients:detail", kwargs={"pk": patient.pk}))
+
+
+class PatientPortalProvisionView(
+    IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View
+):
+    """Create or reset a patient's portal login (POST only).
+
+    The temporary password is shown once in the flash message so reception can
+    hand it to the patient; it is never persisted in clear text.
+    """
+
+    permission_required = "patients.change_patient"
+
+    def post(self, request, pk, *args, **kwargs):
+        from apps.portal import services as portal_services
+
+        patient = Patient.objects.filter(pk=pk).first()
+        if patient is None:
+            messages.error(request, _("Patient not found."))
+            return redirect("patients:list")
+        reset = request.POST.get("mode") == "reset"
+        try:
+            user, password = portal_services.provision_portal_account(
+                patient=patient,
+                actor=request.user,
+                request=request,
+                reset=reset,
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            request.session["portal_credential"] = {
+                "patient": patient.pk,
+                "username": user.username,
+                "password": password,
+                "name": patient.display_name,
+                "uhid": patient.uhid,
+                "action": str(_("reset") if reset else _("created")),
+            }
+            messages.warning(
+                request,
+                _(
+                    "Portal account %(action)s — the credential slip is shown "
+                    "once on this page. Hand it to the patient now."
+                )
+                % {"action": _("reset") if reset else _("created")},
+            )
+        return redirect(reverse("patients:detail", kwargs={"pk": patient.pk}))
+
+
+class PatientPortalMessageView(
+    IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View
+):
+    """Send an in-app portal message to a patient (POST only)."""
+
+    permission_required = "patients.change_patient"
+
+    def post(self, request, pk, *args, **kwargs):
+        from apps.portal import services as portal_services
+        from apps.portal.forms import StaffPortalMessageForm
+
+        patient = Patient.objects.filter(pk=pk).first()
+        if patient is None:
+            messages.error(request, _("Patient not found."))
+            return redirect("patients:list")
+        form = StaffPortalMessageForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, _("Please complete the message."))
+            return redirect(reverse("patients:detail", kwargs={"pk": patient.pk}))
+        portal_services.send_portal_message(
+            patient=patient,
+            kind=form.cleaned_data["kind"],
+            subject=form.cleaned_data["subject"],
+            body=form.cleaned_data["body"],
+            actor=request.user,
+            request=request,
+            deliver=form.cleaned_data["deliver"],
+        )
+        messages.success(request, _("Portal message sent."))
         return redirect(reverse("patients:detail", kwargs={"pk": patient.pk}))

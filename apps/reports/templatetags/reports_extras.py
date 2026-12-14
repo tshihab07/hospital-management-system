@@ -33,6 +33,13 @@ def rpt_cell(value, kind: str = "text") -> str:
     return str(value)
 
 
+@register.filter(name="rpt_cell_pdf")
+def rpt_cell_pdf(value, kind: str = "text") -> str:
+    """Like :func:`rpt_cell` but uses ``Tk.`` (PDF fonts lack ``৳``)."""
+    text = rpt_cell(value, kind)
+    return text.replace("৳", "Tk. ") if kind == "money" else text
+
+
 @register.filter(name="rpt_at")
 def rpt_at(sequence, index):
     """Return ``sequence[index]`` or ``""`` when out of range."""
@@ -50,6 +57,16 @@ def rpt_cell_at(value, formats, index) -> str:
     except (IndexError, TypeError, ValueError):
         kind = "text"
     return rpt_cell(value, kind)
+
+
+@register.simple_tag(name="rpt_cell_at_pdf")
+def rpt_cell_at_pdf(value, formats, index) -> str:
+    """PDF variant of :func:`rpt_cell_at` (``Tk.`` instead of ``৳``)."""
+    try:
+        kind = formats[int(index)]
+    except (IndexError, TypeError, ValueError):
+        kind = "text"
+    return rpt_cell_pdf(value, kind)
 
 
 def _trim(value) -> str:

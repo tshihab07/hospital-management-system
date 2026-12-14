@@ -16,6 +16,16 @@ urlpatterns = [
     path("<int:pk>/delete/", views.PatientDeleteView.as_view(), name="delete"),
     path("<int:pk>/restore/", views.PatientRestoreView.as_view(), name="restore"),
     path(
+        "<int:pk>/portal/provision/",
+        views.PatientPortalProvisionView.as_view(),
+        name="portal_provision",
+    ),
+    path(
+        "<int:pk>/portal/message/",
+        views.PatientPortalMessageView.as_view(),
+        name="portal_message",
+    ),
+    path(
         "<int:pk>/documents/add/",
         views.DocumentCreateView.as_view(),
         name="document_create",

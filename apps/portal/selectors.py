@@ -17,7 +17,7 @@ from apps.ipd.models import DischargeSummary
 from apps.lab.models import LabReport, RadiologyRecord
 from apps.opd.models import Appointment, AppointmentStatus, Doctor
 
-from .models import MedicalRecordRequest, NotificationPreference
+from .models import MedicalRecordRequest, NotificationPreference, PortalMessage
 
 _ACTIVE_APPOINTMENT_STATUSES = [
     AppointmentStatus.SCHEDULED,
@@ -109,6 +109,15 @@ def outstanding_total(patient) -> Decimal:
 
 def record_requests(patient):
     return MedicalRecordRequest.objects.filter(patient=patient).order_by("-created_at")
+
+
+def patient_messages(patient):
+    """All in-app messages for a patient, newest first."""
+    return PortalMessage.objects.filter(patient=patient).select_related("created_by")
+
+
+def unread_message_count(patient) -> int:
+    return PortalMessage.objects.filter(patient=patient, is_read=False).count()
 
 
 def notification_preference(patient) -> NotificationPreference:

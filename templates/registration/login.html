@@ -52,4 +52,13 @@
     <i data-lucide="log-in" class="h-4 w-4"></i> {% trans "Sign in" %}
   </button>
 </form>
+
+<div class="mt-6 border-t border-slate-200 pt-4 text-center dark:border-slate-700">
+  <p class="text-xs text-slate-500 dark:text-slate-400">{% trans "Are you a patient?" %}</p>
+  <a href="{% url 'portal:login' %}" class="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
+    <i data-lucide="smartphone" class="h-4 w-4"></i> {% trans "Open the patient portal" %}
+  </a>
+  <span class="mx-1 text-slate-300">·</span>
+  <a href="{% url 'portal:register' %}" class="text-sm font-medium text-primary-600 hover:text-primary-700">{% trans "Create an account" %}</a>
+</div>
 {% endblock %}

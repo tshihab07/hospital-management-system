@@ -72,7 +72,7 @@ def _xlsx_bytes(report: dict, *, title: str = "") -> bytes:
 
 
 def _pdf_bytes(report: dict, *, request=None, hospital=None) -> bytes:
-    from weasyprint import HTML
+    from core.pdf import render_pdf
 
     if hospital is None:
         from apps.masters.models import HospitalProfile
@@ -84,7 +84,7 @@ def _pdf_bytes(report: dict, *, request=None, hospital=None) -> bytes:
         request=request,
     )
     base_url = request.build_absolute_uri("/") if request else None
-    return HTML(string=html, base_url=base_url).write_pdf()
+    return render_pdf(html, base_url=base_url)
 
 
 CONTENT_TYPES = {
@@ -116,7 +116,22 @@ def export_response(request, report: dict, *, filename: str | None = None):
     fmt = (request.GET.get("export") or "").lower()
     if fmt not in CONTENT_TYPES:
         return None
-    payload = render_report(report, fmt, request=request)
+    try:
+        payload = render_report(report, fmt, request=request)
+    except Exception:  # noqa: BLE001 - degrade to the on-screen report
+        import logging
+
+        logging.getLogger(__name__).exception(
+            "Report export failed for %s (%s).", report.get("key"), fmt
+        )
+        from django.contrib import messages
+
+        messages.error(
+            request,
+            "The requested export could not be generated. "
+            "Please use the on-screen report or try again.",
+        )
+        return None
     name = filename or report_filename(report, fmt)
     response = HttpResponse(payload, content_type=CONTENT_TYPES[fmt])
     response["Content-Disposition"] = f'attachment; filename="{name}"'

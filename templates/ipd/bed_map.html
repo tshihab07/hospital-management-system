@@ -16,10 +16,25 @@
     <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{% trans "Ward & bed map" %}</h1>
     <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{% trans "Live availability per ward." %}</p>
   </div>
-  <form method="get" class="flex items-center gap-3">
-    <div class="w-44">{{ ward_type_filter }}</div>
-    <button type="submit" class="inline-flex h-11 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600"><i data-lucide="filter" class="h-4 w-4"></i> {% trans "Filter" %}</button>
-  </form>
+  <div class="flex flex-wrap items-center gap-2">
+    {% has_perm request.user "ipd.add_admission" as can_admit %}
+    {% if can_admit %}
+    <a href="{% url 'ipd:admission_create' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600"><i data-lucide="user-plus" class="h-4 w-4"></i> {% trans "New admission" %}</a>
+    {% endif %}
+    <a href="{% url 'masters:master_list' 'wards' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-3 text-sm text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300"><i data-lucide="settings-2" class="h-4 w-4"></i> {% trans "Manage wards" %}</a>
+    <a href="{% url 'masters:master_list' 'beds' %}" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 px-3 text-sm text-slate-600 hover:bg-muted dark:border-slate-700 dark:text-slate-300"><i data-lucide="bed-single" class="h-4 w-4"></i> {% trans "Manage beds" %}</a>
+    {% has_perm request.user "ipd.add_bed" as can_sync %}
+    {% if can_sync %}
+    <form method="post" action="{% url 'ipd:bed_catalogue_sync' %}">
+      {% csrf_token %}
+      <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-primary-200 bg-primary-50 px-3 text-sm font-medium text-primary-700 hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300"><i data-lucide="refresh-cw" class="h-4 w-4"></i> {% trans "Sync from master data" %}</button>
+    </form>
+    {% endif %}
+    <form method="get" class="flex items-center gap-2">
+      <div class="w-40">{{ ward_type_filter }}</div>
+      <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-medium text-white hover:bg-primary-600"><i data-lucide="filter" class="h-4 w-4"></i> {% trans "Filter" %}</button>
+    </form>
+  </div>
 </div>
 {% endblock %}
 
@@ -30,6 +45,26 @@
   {% include "components/kpi_card.html" with label="Maintenance" value=kpis.maintenance icon="wrench" accent="#F59E0B" %}
   {% include "components/kpi_card.html" with label="Total beds" value=kpis.beds_total icon="building-2" accent="#4F46E5" %}
 </div>
+
+{% if pending_advice %}
+<section class="mb-6 rounded-2xl border border-amber-200 bg-amber-50/50 p-5 dark:border-amber-500/20 dark:bg-amber-500/5">
+  <div class="mb-3 flex items-center justify-between">
+    <h2 class="font-display text-base font-semibold text-slate-700 dark:text-slate-200">{% trans "Awaiting approval or bed" %}</h2>
+    <a href="{% url 'ipd:admission_list' %}?status=requested" class="text-xs font-medium text-primary-600 hover:underline">{% trans "Open worklist" %}</a>
+  </div>
+  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    {% for advice in pending_advice %}
+    <a href="{% url 'ipd:admission_detail' advice.pk %}" class="flex items-center justify-between rounded-xl border border-amber-200/70 bg-white px-3 py-2 text-sm hover:border-primary-300 dark:border-amber-500/20 dark:bg-slate-900">
+      <span class="min-w-0">
+        <span class="block truncate font-medium text-slate-700 dark:text-slate-200">{{ advice.patient.display_name }}</span>
+        <span class="block truncate text-xs text-slate-400">{{ advice.patient.uhid }} · {{ advice.doctor.name_en }}</span>
+      </span>
+      {% status_badge advice.get_status_display advice.status %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 
 <div class="space-y-6">
   {% for ward in wards %}
@@ -43,7 +78,11 @@
     </header>
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
       {% for bed in ward.beds %}
+      {% if bed.occupied %}
+      <a href="{% url 'ipd:admission_detail' bed.admission_id %}" class="block rounded-xl border p-3 transition hover:ring-2 hover:ring-primary-300 {{ bed.css }}" title="{% trans 'Open inpatient for transfer or discharge' %}">
+      {% else %}
       <div class="rounded-xl border p-3 {{ bed.css }}">
+      {% endif %}
         <div class="flex items-center justify-between">
           <span class="font-mono text-sm font-semibold text-slate-700 dark:text-slate-200">{{ bed.bed_no }}</span>
           <span class="h-2 w-2 rounded-full {{ bed.dot }}"></span>
@@ -52,7 +91,7 @@
           {% if bed.occupied %}{{ bed.current_patient }}{% else %}{{ bed.status_display }}{% endif %}
         </p>
         <p class="text-[11px] text-slate-400">৳{{ bed.daily_rate }}</p>
-      </div>
+      {% if bed.occupied %}</a>{% else %}</div>{% endif %}
       {% endfor %}
     </div>
   </section>

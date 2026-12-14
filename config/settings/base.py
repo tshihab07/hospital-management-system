@@ -463,9 +463,45 @@ IHMS = {
     "ACCOUNTING_DEFAULT_VAT_RATE": env("ACCOUNTING_DEFAULT_VAT_RATE", "15"),
     "DATE_FORMAT": "d/m/Y",
     "DATETIME_FORMAT": "d/m/Y H:i",
+    # Patient-portal verification. Sandbox mode shows/logs the one-time code
+    # instead of delivering it; it defaults to DEBUG so production never
+    # displays a code. Flip with PORTAL_VERIFICATION_SANDBOX when needed.
+    "PORTAL_VERIFICATION_SANDBOX": env_bool("PORTAL_VERIFICATION_SANDBOX", DEBUG),
 }
 
 # Super admin seed values (consumed by the seed_superadmin command)
 SUPER_ADMIN_USERNAME = env("ADMIN_USERNAME", "admin")
 SUPER_ADMIN_PASSWORD = env("ADMIN_PASSWORD", "admin")
 SUPER_ADMIN_EMAIL = env("ADMIN_EMAIL", "")
+
+# ---------------------------------------------------------------------------
+# Patient portal messaging (email / SMS)
+# ---------------------------------------------------------------------------
+# Both channels are optional. When credentials are absent the app keeps working:
+# messages are still recorded in-app and logged, but no external delivery is
+# attempted. Add the provider credentials later without a code change.
+PORTAL_SMS_BACKEND = env("PORTAL_SMS_BACKEND", "")
+PORTAL_SMS_API_URL = env("PORTAL_SMS_API_URL", "")
+PORTAL_SMS_API_KEY = env("PORTAL_SMS_API_KEY", "")
+PORTAL_SMS_SENDER_ID = env("PORTAL_SMS_SENDER_ID", "")
+
+# ---------------------------------------------------------------------------
+# Production guards
+# ---------------------------------------------------------------------------
+# Set by the production settings module (or explicitly) to make misconfigured
+# deployments fail loudly instead of booting with insecure defaults.
+PRODUCTION_GUARDS = env_bool("ENFORCE_PROD_GUARDS", False)
+PRODUCTION_DOMAIN = env(
+    "PRODUCTION_DOMAIN", "integratedhospitalms.vercel.app"
+)
+
+#: Shared secret Vercel Cron sends as ``Authorization: Bearer <CRON_SECRET>``.
+#: When blank, the cron endpoints only run in DEBUG (never in production).
+CRON_SECRET = env("CRON_SECRET", "")
+
+#: Secret keys that must never be accepted when production guards are active.
+INSECURE_SECRET_KEYS = {
+    "",
+    "django-insecure-ihms-development-only-key",
+    "change-me-to-a-long-random-string",
+}

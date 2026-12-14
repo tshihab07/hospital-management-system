@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from core.mixins import IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin
 
-from .admissions import (AdmissionCreateView, AdmissionDetailView,
-                         AdmissionListView, BedAllocateView, BedTransferView)
-from .care import (BedMapView, IntakeOutputCreateView, MarCreateView,
-                   NursingNoteCreateView)
+from .admissions import (AdmissionApproveView, AdmissionCancelView,
+                         AdmissionCreateView, AdmissionDetailView,
+                         AdmissionListView, AdmissionRejectView,
+                         BedAllocateView, BedTransferView)
+from .care import (BedCatalogueSyncView, BedMapView, IntakeOutputCreateView,
+                   MarCreateView, NursingNoteCreateView)
 from .discharge import (ClearanceView, DischargeListView, DischargeRequestView,
                         DischargeSummaryPdfView, DischargeSummaryView,
                         DischargeView)
@@ -18,9 +20,13 @@ __all__ = [
     "AdmissionListView",
     "AdmissionCreateView",
     "AdmissionDetailView",
+    "AdmissionApproveView",
+    "AdmissionRejectView",
+    "AdmissionCancelView",
     "BedAllocateView",
     "BedTransferView",
     "BedMapView",
+    "BedCatalogueSyncView",
     "NursingNoteCreateView",
     "MarCreateView",
     "IntakeOutputCreateView",

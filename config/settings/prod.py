@@ -7,6 +7,20 @@ from .base import env
 
 DEBUG = False
 
+# Production guards --------------------------------------------------------
+# Fail loudly when the deployment is missing a real secret key or database.
+# `VERCEL_ENV=production` is set by Vercel for production deployments; an
+# explicit ENFORCE_PROD_GUARDS=1 also enables the checks.
+PRODUCTION_GUARDS = bool(
+    os.environ.get("ENFORCE_PROD_GUARDS")
+    or os.environ.get("VERCEL_ENV") == "production"
+)
+
+# Never show one-time portal codes in a production UI/log by default.
+IHMS["PORTAL_VERIFICATION_SANDBOX"] = env_bool(  # noqa: F405
+    "PORTAL_VERIFICATION_SANDBOX", False
+)
+
 # Security hardening -------------------------------------------------------
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
@@ -30,29 +44,44 @@ CSRF_COOKIE_SAMESITE = "Lax"
 # EMAIL_HOST/EMAIL_HOST_USER/EMAIL_HOST_PASSWORD to send real mail.
 
 # Vercel hostnames ---------------------------------------------------------
-# Vercel provides the deployment hostname at runtime. Include it (and the
-# wildcard used by preview deployments) so requests are not rejected.
-if os.environ.get("VERCEL"):
-    ALLOWED_HOSTS = list(ALLOWED_HOSTS)  # noqa: F405
-    for host in (
-        ".vercel.app",
-        env("VERCEL_URL"),
-        env("VERCEL_PROJECT_PRODUCTION_URL"),
-    ):
-        if host and host not in ALLOWED_HOSTS:
-            ALLOWED_HOSTS.append(host)
+# The canonical production domain plus Vercel's per-deployment hostnames and
+# preview wildcard are always trusted, so requests are never rejected and
+# absolute URLs (PDFs, emails) point at the right origin.
+ALLOWED_HOSTS = list(ALLOWED_HOSTS)  # noqa: F405
+CSRF_TRUSTED_ORIGINS = list(CSRF_TRUSTED_ORIGINS)  # noqa: F405
 
-    CSRF_TRUSTED_ORIGINS = list(CSRF_TRUSTED_ORIGINS)  # noqa: F405
-    for host in (
-        "*.vercel.app",
-        env("VERCEL_URL"),
-        env("VERCEL_PROJECT_PRODUCTION_URL"),
-    ):
-        if not host:
-            continue
-        origin = f"https://{host}"
-        if origin not in CSRF_TRUSTED_ORIGINS:
-            CSRF_TRUSTED_ORIGINS.append(origin)
+_host_candidates = [
+    PRODUCTION_DOMAIN,  # noqa: F405 - canonical: integratedhospitalms.vercel.app
+    env("VERCEL_URL"),
+    env("VERCEL_PROJECT_PRODUCTION_URL"),
+]
+if os.environ.get("VERCEL"):
+    _host_candidates.append(".vercel.app")
+
+for host in _host_candidates:
+    host = (host or "").strip()
+    if not host:
+        continue
+    if host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(host)
+    if host.startswith((".", "*")):
+        # Wildcards are host patterns, not concrete CSRF origins.
+        continue
+    origin = f"https://{host}"
+    if origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(origin)
+
+# The preview wildcard is a host pattern, not a concrete origin.
+if os.environ.get("VERCEL"):
+    preview_origin = "https://*.vercel.app"
+    if preview_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(preview_origin)
+
+# Absolute URLs generated outside a request (e.g. emails, receipts) use the
+# canonical domain rather than localhost.
+if PRODUCTION_DOMAIN:  # noqa: F405
+    SITE_URL = f"https://{PRODUCTION_DOMAIN}"  # noqa: F405
+    USE_X_FORWARDED_HOST = True
 
 # Media storage: Supabase Storage (S3-compatible) --------------------------
 # Vercel's filesystem is ephemeral, so uploads must live in object storage.

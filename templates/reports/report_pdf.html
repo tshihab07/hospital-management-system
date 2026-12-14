@@ -8,53 +8,59 @@
     * { box-sizing: border-box; }
     body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1e293b; font-size: 10px; margin: 0; }
     h1, h2 { margin: 0; }
+    table { border-collapse: collapse; }
     .muted { color: #64748b; }
     .right { text-align: right; }
-    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0D9488; padding-bottom: 8px; margin-bottom: 12px; }
+    .header { width: 100%; border-bottom: 2px solid #0D9488; padding-bottom: 8px; margin-bottom: 12px; }
+    .header td { vertical-align: top; padding: 0; }
     .hospital h1 { font-size: 16px; color: #0F766E; }
     .hospital p { margin: 2px 0; }
     .title { text-align: right; }
-    .title .badge { display: inline-block; background: #0D9488; color: #fff; padding: 3px 11px; border-radius: 999px; font-size: 10px; font-weight: 600; }
-    .summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-    .summary .card { flex: 1 1 150px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
+    .title .badge { display: inline-block; background-color: #0D9488; color: #fff; padding: 3px 11px; border-radius: 999px; font-size: 10px; font-weight: 600; }
+    .summary { width: 100%; margin-bottom: 12px; }
+    .summary td { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background-color: #f8fafc; vertical-align: top; width: 20%; }
     .summary .k { color: #64748b; font-size: 9px; text-transform: uppercase; display: block; }
-    .summary .v { font-size: 14px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
-    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-    th, td { padding: 4px 6px; }
-    thead th { text-align: left; text-transform: uppercase; font-size: 8.5px; color: #0F766E; background: #F0FDFA; border-bottom: 1px solid #CCFBF1; }
-    tbody td { border-bottom: 1px solid #f1f5f9; }
-    tfoot td { border-top: 2px solid #cbd5e1; font-weight: 700; }
+    .summary .v { font-size: 14px; font-weight: 700; color: #0f172a; }
+    .data { width: 100%; }
+    .data th, .data td { padding: 4px 6px; }
+    .data thead th { text-align: left; text-transform: uppercase; font-size: 8.5px; color: #0F766E; background-color: #F0FDFA; border-bottom: 1px solid #CCFBF1; }
+    .data tbody td { border-bottom: 1px solid #f1f5f9; }
+    .data tfoot td { border-top: 2px solid #cbd5e1; font-weight: 700; }
     .footer { margin-top: 20px; font-size: 9px; color: #94a3b8; text-align: center; border-top: 1px dashed #cbd5e1; padding-top: 6px; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="hospital">
-      <h1>{{ hospital.name_en|default:"Hospital" }}</h1>
-      {% if hospital.address %}<p class="muted">{{ hospital.address }}</p>{% endif %}
-      {% if hospital.phone %}<p class="muted">{{ hospital.phone }}</p>{% endif %}
-    </div>
-    <div class="title">
-      <span class="badge">{{ report.title }}</span>
-      {% if report.start %}<p class="muted" style="margin-top:6px;">{{ report.start|ihms_date }} – {{ report.end|ihms_date }}</p>{% endif %}
-      <p class="muted">{% trans "Generated" %}: {% now "d/m/Y H:i" %}</p>
-    </div>
-  </div>
+  <table class="header">
+    <tr>
+      <td class="hospital">
+        <h1>{{ hospital.name_en|default:"Hospital" }}</h1>
+        {% if hospital.address %}<p class="muted">{{ hospital.address }}</p>{% endif %}
+        {% if hospital.phone %}<p class="muted">{{ hospital.phone }}</p>{% endif %}
+      </td>
+      <td class="title" style="width:38%;">
+        <span class="badge">{{ report.title }}</span>
+        {% if report.start %}<p class="muted" style="margin-top:6px;">{{ report.start|ihms_date }} – {{ report.end|ihms_date }}</p>{% endif %}
+        <p class="muted">{% trans "Generated" %}: {% now "d/m/Y H:i" %}</p>
+      </td>
+    </tr>
+  </table>
 
   {% if report.description %}<p class="muted" style="margin-bottom:10px;">{{ report.description }}</p>{% endif %}
 
   {% if report.summary %}
-  <div class="summary">
-    {% for item in report.summary %}
-    <div class="card">
-      <span class="k">{{ item.label }}</span>
-      <span class="v">{{ item.value|rpt_cell:item.kind }}</span>
-    </div>
-    {% endfor %}
-  </div>
+  <table class="summary">
+    <tr>
+      {% for item in report.summary %}
+      <td>
+        <span class="k">{{ item.label }}</span>
+        <span class="v">{{ item.value|rpt_cell_pdf:item.kind }}</span>
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
   {% endif %}
 
-  <table>
+  <table class="data">
     <thead>
       <tr>
         {% for column in report.columns %}
@@ -66,7 +72,7 @@
       {% for row in report.rows %}
       <tr>
         {% for cell in row %}
-        <td class="{% if report.align|rpt_at:forloop.counter0 == 'right' %}right{% endif %}">{% rpt_cell_at cell report.formats forloop.counter0 %}</td>
+        <td class="{% if report.align|rpt_at:forloop.counter0 == 'right' %}right{% endif %}">{% rpt_cell_at_pdf cell report.formats forloop.counter0 %}</td>
         {% endfor %}
       </tr>
       {% endfor %}
@@ -75,7 +81,7 @@
     <tfoot>
       <tr>
         {% for cell in report.totals %}
-        <td class="{% if report.align|rpt_at:forloop.counter0 == 'right' %}right{% endif %}">{% rpt_cell_at cell report.formats forloop.counter0 %}</td>
+        <td class="{% if report.align|rpt_at:forloop.counter0 == 'right' %}right{% endif %}">{% rpt_cell_at_pdf cell report.formats forloop.counter0 %}</td>
         {% endfor %}
       </tr>
     </tfoot>

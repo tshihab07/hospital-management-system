@@ -102,6 +102,62 @@ class NotificationPreference(TimeStampedModel):
 
 
 # ---------------------------------------------------------------------------
+# In-app messages
+# ---------------------------------------------------------------------------
+class PortalMessageKind(models.TextChoices):
+    ACCOUNT = "account", _("Account")
+    GENERAL = "general", _("General")
+    BILL = "bill", _("Billing")
+    APPOINTMENT = "appointment", _("Appointment")
+    CLINICAL = "clinical", _("Clinical")
+
+
+class PortalMessage(TimeStampedModel):
+    """A staff-to-patient message shown in the portal (and emailed if configured).
+
+    Portal credentials are deliberately **never** stored here: the temporary
+    password is shown once to the staff member and handed over in person.
+    """
+
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name="portal_messages",
+        verbose_name=_("patient"),
+    )
+    kind = models.CharField(
+        _("kind"),
+        max_length=15,
+        choices=PortalMessageKind.choices,
+        default=PortalMessageKind.GENERAL,
+        db_index=True,
+    )
+    subject = models.CharField(_("subject"), max_length=150)
+    body = models.TextField(_("message"))
+    is_read = models.BooleanField(_("read"), default=False, db_index=True)
+    read_at = models.DateTimeField(_("read at"), null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="portal_messages_created",
+        verbose_name=_("created by"),
+    )
+    email_sent = models.BooleanField(_("email sent"), default=False)
+    sms_sent = models.BooleanField(_("SMS sent"), default=False)
+
+    class Meta(TimeStampedModel.Meta):
+        verbose_name = _("portal message")
+        verbose_name_plural = _("portal messages")
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["patient", "is_read"])]
+
+    def __str__(self) -> str:
+        return f"{self.patient_id} · {self.subject}"
+
+
+# ---------------------------------------------------------------------------
 # Medical record requests
 # ---------------------------------------------------------------------------
 class MedicalRecordRequestStatus(models.TextChoices):

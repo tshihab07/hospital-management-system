@@ -22,7 +22,7 @@ from core.audit import AuditAction, log_action, model_to_dict_safe
 from .models import (Admission, AdmissionSequence, AdmissionStatus, Bed,
                      BedStatus, BedTransfer, DailyCharge, DischargeClearance,
                      DischargeSummary, IntakeOutput, MarAction,
-                     MedicationAdministration, NursingNote)
+                     MedicationAdministration, NursingNote, Ward)
 
 
 def _prefix() -> str:
@@ -44,11 +44,139 @@ def generate_ip_number(now=None) -> str:
     return f"{_prefix()}-{now.year}-{seq.last_number:0{_width()}d}"
 
 
+_MASTER_WARD_TYPE_MAP = {
+    "general": "general",
+    "cabin": "cabin",
+    "icu": "icu",
+    "ccu": "ccu",
+    "hdu": "hdu",
+}
+
+
+@transaction.atomic
+def sync_bed_catalogue(*, actor=None, request=None) -> dict:
+    """Create/update IPD wards and beds from active Master Data definitions.
+
+    Master Data remains the catalogue of record (definitions), while
+    ``ipd.Ward``/``ipd.Bed`` remain the allocation records. The sync is strictly
+    additive/upsert: it never deletes or deactivates an IPD row, and it never
+    changes the live ``status`` of an existing bed (so an occupied bed stays
+    occupied). Existing manual IPD rows without a master link are left alone.
+    """
+    from apps.masters.models import Bed as MasterBed
+    from apps.masters.models import Ward as MasterWard
+
+    created_wards = updated_wards = created_beds = updated_beds = 0
+    skipped = 0
+
+    master_wards = MasterWard.objects.filter(is_active=True).order_by("name")
+    for master in master_wards:
+        ward_type = _MASTER_WARD_TYPE_MAP.get(master.type, "general")
+        ward = Ward.objects.filter(master_ward=master).first()
+        if ward is None:
+            ward, created = Ward.objects.get_or_create(
+                name=master.name,
+                defaults={
+                    "master_ward": master,
+                    "ward_type": ward_type,
+                    "floor": str(master.floor or ""),
+                    "is_active": True,
+                },
+            )
+            if created:
+                created_wards += 1
+            else:
+                # A manually-created ward with the same name: link it instead
+                # of duplicating, preserving its existing configuration.
+                ward.master_ward = master
+                ward.save(update_fields=["master_ward", "updated_at"])
+                updated_wards += 1
+        else:
+            ward.name = master.name
+            ward.ward_type = ward_type
+            ward.floor = str(master.floor or "")
+            ward.is_active = True
+            ward.save(
+                update_fields=[
+                    "name",
+                    "ward_type",
+                    "floor",
+                    "is_active",
+                    "updated_at",
+                ]
+            )
+            updated_wards += 1
+
+    for master in MasterBed.objects.filter(is_active=True).select_related(
+        "ward", "bed_type"
+    ):
+        ward = Ward.objects.filter(master_ward=master.ward).first()
+        if ward is None:
+            skipped += 1
+            continue
+        rate = master.daily_rate
+        if rate is None:
+            rate = getattr(master.bed_type, "daily_rate", 0) or 0
+        bed = Bed.objects.filter(master_bed=master).first()
+        if bed is None:
+            bed, created = Bed.objects.get_or_create(
+                ward=ward,
+                bed_no=master.bed_no,
+                defaults={
+                    "master_bed": master,
+                    "daily_rate": rate,
+                    "bed_type": ward.ward_type,
+                },
+            )
+            if created:
+                created_beds += 1
+            else:
+                bed.master_bed = master
+                bed.daily_rate = rate
+                bed.save(
+                    update_fields=["master_bed", "daily_rate", "updated_at"]
+                )
+                updated_beds += 1
+        else:
+            bed.ward = ward
+            bed.bed_no = master.bed_no
+            bed.daily_rate = rate
+            bed.bed_type = ward.ward_type
+            bed.save(
+                update_fields=[
+                    "ward",
+                    "bed_no",
+                    "daily_rate",
+                    "bed_type",
+                    "updated_at",
+                ]
+            )
+            updated_beds += 1
+
+    result = {
+        "wards_created": created_wards,
+        "wards_updated": updated_wards,
+        "beds_created": created_beds,
+        "beds_updated": updated_beds,
+        "skipped": skipped,
+    }
+    log_action(
+        AuditAction.CREATE,
+        model_name="ipd.Bed",
+        object_repr=_("Bed catalogue sync"),
+        changes={"action": "sync_bed_catalogue", **result},
+        user=actor,
+        request=request,
+    )
+    return result
+
+
 def _active_admission(patient) -> Admission | None:
     return Admission.objects.filter(
         patient=patient,
         status__in=[
             AdmissionStatus.REQUESTED,
+            AdmissionStatus.APPROVED,
             AdmissionStatus.ADMITTED,
             AdmissionStatus.DISCHARGE_REQUESTED,
         ],
@@ -93,6 +221,101 @@ def request_admission(
 
 
 @transaction.atomic
+def approve_admission(
+    *, admission: Admission, actor=None, request=None
+) -> Admission:
+    """Approve an admission advice so it can be allocated a bed.
+
+    Approval is an explicit clinical sign-off; the patient still needs a bed
+    before becoming an inpatient. ``REQUESTED`` admissions remain allocatable
+    directly so existing behaviour is unchanged.
+    """
+    if admission.status != AdmissionStatus.REQUESTED:
+        raise ValueError(_("Only requested admissions can be approved."))
+    before = model_to_dict_safe(admission)
+    admission.status = AdmissionStatus.APPROVED
+    admission.save(update_fields=["status", "updated_at"])
+    log_action(
+        AuditAction.UPDATE,
+        instance=admission,
+        changes={"before": before, "after": model_to_dict_safe(admission)},
+        user=actor,
+        request=request,
+    )
+    return admission
+
+
+@transaction.atomic
+def reject_admission(
+    *, admission: Admission, reason: str = "", actor=None, request=None
+) -> Admission:
+    """Reject a clinical admission advice (terminal, frees the patient)."""
+    if admission.status not in {
+        AdmissionStatus.REQUESTED,
+        AdmissionStatus.APPROVED,
+    }:
+        raise ValueError(_("Only unapproved admissions can be rejected."))
+    return _close_admission(
+        admission=admission, reason=reason, actor=actor, request=request
+    )
+
+
+@transaction.atomic
+def cancel_admission(
+    *, admission: Admission, reason: str = "", actor=None, request=None
+) -> Admission:
+    """Cancel an admission advice that never became an inpatient.
+
+    This is the escape hatch for a stray ``REQUESTED``/``APPROVED`` row that
+    would otherwise block every future admission for the patient through the
+    ``uniq_patient_active_admission`` constraint.
+    """
+    if admission.status not in {
+        AdmissionStatus.REQUESTED,
+        AdmissionStatus.APPROVED,
+    }:
+        raise ValueError(_("Only admissions without a bed can be cancelled."))
+    return _close_admission(
+        admission=admission, reason=reason, actor=actor, request=request
+    )
+
+
+def _close_admission(
+    *, admission: Admission, reason: str, actor=None, request=None
+) -> Admission:
+    before = model_to_dict_safe(admission)
+    now = timezone.now()
+    admission.status = AdmissionStatus.CANCELLED
+    admission.cancelled_at = now
+    admission.cancel_reason = reason or _("Cancelled")
+    # The admission never occupied a bed, but keep this defensive release so a
+    # legacy row with a bed cannot leave the bed stuck as occupied.
+    bed_id = admission.bed_id
+    admission.bed = None
+    admission.save(
+        update_fields=[
+            "status",
+            "cancelled_at",
+            "cancel_reason",
+            "bed",
+            "updated_at",
+        ]
+    )
+    if bed_id:
+        Bed.objects.filter(pk=bed_id).update(
+            status=BedStatus.AVAILABLE, updated_at=now
+        )
+    log_action(
+        AuditAction.UPDATE,
+        instance=admission,
+        changes={"before": before, "after": model_to_dict_safe(admission)},
+        user=actor,
+        request=request,
+    )
+    return admission
+
+
+@transaction.atomic
 def allocate_bed(
     *, admission: Admission, bed: Bed, actor=None, request=None
 ) -> Admission:
@@ -101,8 +324,11 @@ def allocate_bed(
     Raises ``ValueError`` when the bed is unavailable; a row lock plus the
     ``uniq_bed_active_admission`` constraint guarantee no double-booking.
     """
-    if admission.status != AdmissionStatus.REQUESTED:
-        raise ValueError(_("Only requested admissions can be allocated a bed."))
+    if admission.status not in {
+        AdmissionStatus.REQUESTED,
+        AdmissionStatus.APPROVED,
+    }:
+        raise ValueError(_("Only requested or approved admissions can be allocated a bed."))
     if admission.ip_number:
         raise ValueError(_("The admission already has a bed."))
 

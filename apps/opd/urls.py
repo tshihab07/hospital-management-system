@@ -24,6 +24,16 @@ urlpatterns = [
         views.AvailabilityToggleView.as_view(),
         name="availability_toggle",
     ),
+    path(
+        "availability/<int:pk>/delete/",
+        views.AvailabilityDeleteView.as_view(),
+        name="availability_delete",
+    ),
+    path(
+        "doctors/<int:pk>/availability/bulk/",
+        views.AvailabilityBulkCreateView.as_view(),
+        name="availability_bulk_create",
+    ),
     path("appointments/", views.AppointmentListView.as_view(), name="appointment_list"),
     path(
         "appointments/book/",

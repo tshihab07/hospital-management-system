@@ -59,10 +59,11 @@ class AdmissionType(models.TextChoices):
 
 class AdmissionStatus(models.TextChoices):
     REQUESTED = "requested", _("Admission requested")
+    APPROVED = "approved", _("Approved — awaiting bed")
     ADMITTED = "admitted", _("Admitted")
     DISCHARGE_REQUESTED = "discharge_requested", _("Discharge requested")
     DISCHARGED = "discharged", _("Discharged")
-    CANCELLED = "cancelled", _("Cancelled")
+    CANCELLED = "cancelled", _("Cancelled / rejected")
 
 
 class NursingShift(models.TextChoices):
@@ -114,8 +115,21 @@ class DischargeType(models.TextChoices):
 
 
 class Ward(TimeStampedModel):
-    """A nursing unit (general ward, cabin, ICU, CCU, HDU...)."""
+    """A nursing unit (general ward, cabin, ICU, CCU, HDU...).
 
+    ``master_ward`` optionally links the operational ward to its Master Data
+    definition. The two stay separate (definitions vs. allocation) and are
+    joined explicitly by :func:`apps.ipd.services.sync_bed_catalogue`.
+    """
+
+    master_ward = models.OneToOneField(
+        "masters.Ward",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ipd_ward",
+        verbose_name=_("master ward"),
+    )
     name = models.CharField(_("name"), max_length=100)
     ward_type = models.CharField(
         _("type"), max_length=15, choices=WardType.choices, default=WardType.GENERAL
@@ -133,8 +147,20 @@ class Ward(TimeStampedModel):
 
 
 class Bed(TimeStampedModel):
-    """A single bed inside a ward, with its physical status and daily rate."""
+    """A single bed inside a ward, with its physical status and daily rate.
 
+    ``master_bed`` optionally links the allocatable bed to its Master Data
+    definition; see :func:`apps.ipd.services.sync_bed_catalogue`.
+    """
+
+    master_bed = models.OneToOneField(
+        "masters.Bed",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ipd_bed",
+        verbose_name=_("master bed"),
+    )
     ward = models.ForeignKey(
         Ward,
         on_delete=models.PROTECT,
@@ -250,6 +276,8 @@ class Admission(SoftDeleteModel):
     discharge_reason = models.CharField(
         _("discharge reason"), max_length=255, blank=True
     )
+    cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True)
+    cancel_reason = models.CharField(_("cancellation reason"), max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

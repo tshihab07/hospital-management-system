@@ -34,11 +34,43 @@ class BedMapView(
                 "page_title": _("Ward & bed map"),
                 "wards": selectors.ward_bed_map(ward_type=ward_type),
                 "kpis": selectors.bed_kpis(),
+                "pending_advice": selectors.pending_admission_advice(),
                 "ward_type_filter": WardTypeFilterForm(
                     initial={"ward_type": ward_type or ""}
                 ),
             }
         )
+
+
+class BedCatalogueSyncView(
+    IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View
+):
+    """Upsert the operational IPD wards/beds from Master Data definitions."""
+
+    permission_required = "ipd.add_bed"
+
+    def post(self, request, *args, **kwargs):
+        result = services.sync_bed_catalogue(actor=request.user, request=request)
+        messages.success(
+            request,
+            _(
+                "Bed catalogue synced — %(wc)s ward(s) created, %(wu)s updated; "
+                "%(bc)s bed(s) created, %(bu)s updated."
+            )
+            % {
+                "wc": result["wards_created"],
+                "wu": result["wards_updated"],
+                "bc": result["beds_created"],
+                "bu": result["beds_updated"],
+            },
+        )
+        if result["skipped"]:
+            messages.warning(
+                request,
+                _("%(n)s bed(s) skipped because their ward was not synced.")
+                % {"n": result["skipped"]},
+            )
+        return redirect("ipd:bed_map")
 
 
 class NursingNoteCreateView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):

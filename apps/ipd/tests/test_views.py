@@ -226,3 +226,53 @@ def test_pdf_endpoint_renders_pdf():
     response = client.get(reverse("ipd:discharge_summary_pdf", args=[admission.pk]))
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
+
+
+def test_approve_and_reject_admission_actions():
+    client = Client()
+    client.force_login(_user_with("ipd.view_admission", "ipd.change_admission"))
+    admission = make_admission()
+
+    response = client.post(reverse("ipd:admission_approve", args=[admission.pk]))
+    assert response.status_code == 302
+    admission.refresh_from_db()
+    assert admission.status == "approved"
+
+    response = client.post(
+        reverse("ipd:admission_reject", args=[admission.pk]), {"reason": "Not needed"}
+    )
+    assert response.status_code == 302
+    admission.refresh_from_db()
+    assert admission.status == "cancelled"
+    assert admission.cancel_reason == "Not needed"
+
+
+def test_reject_requires_reason_and_cancel_does_not():
+    client = Client()
+    client.force_login(_user_with("ipd.view_admission", "ipd.change_admission"))
+    admission = make_admission()
+
+    client.post(reverse("ipd:admission_reject", args=[admission.pk]), {"reason": "  "})
+    admission.refresh_from_db()
+    assert admission.status == "requested"
+
+    client.post(reverse("ipd:admission_cancel", args=[admission.pk]))
+    admission.refresh_from_db()
+    assert admission.status == "cancelled"
+
+
+def test_bed_catalogue_sync_view_upserts_master_rows():
+    from apps.ipd.models import Bed, Ward
+    from apps.masters.models import Bed as MasterBed
+    from apps.masters.models import BedType, Ward as MasterWard
+
+    client = Client()
+    client.force_login(_user_with("ipd.view_ward", "ipd.view_bed", "ipd.add_bed"))
+    master_ward = MasterWard.objects.create(name="Sync ICU", code="SV-1", type="icu")
+    mtype = BedType.objects.create(name="Sync ICU Rate", daily_rate="900")
+    MasterBed.objects.create(ward=master_ward, bed_no="A-1", bed_type=mtype)
+
+    response = client.post(reverse("ipd:bed_catalogue_sync"))
+    assert response.status_code == 302
+    assert Ward.objects.filter(master_ward=master_ward).exists()
+    assert Bed.objects.filter(master_bed__ward=master_ward).exists()

@@ -7,6 +7,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import View
 from django.views.generic.base import TemplateResponseMixin
@@ -153,13 +154,11 @@ class DischargeSummaryPdfView(
     def get(self, request, *args, **kwargs):
         admission = _admission(kwargs["pk"])
         summary = admission.discharge_summary
+        from core.pdf import pdf_response
+
         if summary is None:
             messages.info(request, _("No discharge summary yet."))
             return redirect("ipd:admission_detail", pk=admission.pk)
-        try:
-            from weasyprint import HTML
-        except ImportError:  # pragma: no cover - defensive
-            return redirect("ipd:discharge_summary", pk=admission.pk)
         context = {
             "admission": admission,
             "discharge_summary": summary,
@@ -167,9 +166,9 @@ class DischargeSummaryPdfView(
             "pdf_mode": True,
         }
         html = render_to_string("ipd/discharge_summary.html", context, request=request)
-        pdf = HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = (
-            f'inline; filename="discharge-{admission.ip_number or admission.pk}.pdf"'
+        return pdf_response(
+            html,
+            f"discharge-{admission.ip_number or admission.pk}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse("ipd:discharge_summary", kwargs={"pk": admission.pk}),
         )
-        return response

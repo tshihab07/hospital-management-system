@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import ListView, View
@@ -210,17 +211,17 @@ class BillActionView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
                 messages.success(request, _("VAT recalculated."))
             elif action == "post_lab":
                 services.post_lab_charges(
-                    bill.patient, actor=request.user, request=request
+                    bill.patient, bill=bill, actor=request.user, request=request
                 )
                 messages.success(request, _("Laboratory charges posted."))
             elif action == "post_pharmacy":
                 services.post_pharmacy_charges(
-                    bill.patient, actor=request.user, request=request
+                    bill.patient, bill=bill, actor=request.user, request=request
                 )
                 messages.success(request, _("Pharmacy charges posted."))
             elif action == "post_ot":
                 services.post_ot_charges(
-                    bill.patient, actor=request.user, request=request
+                    bill.patient, bill=bill, actor=request.user, request=request
                 )
                 messages.success(request, _("OT charges posted."))
             elif action == "post_ipd":
@@ -231,7 +232,7 @@ class BillActionView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
                     messages.success(request, _("IPD daily charges posted."))
             elif action == "post_opd":
                 services.post_opd_charges(
-                    bill.patient, actor=request.user, request=request
+                    bill.patient, bill=bill, actor=request.user, request=request
                 )
                 messages.success(request, _("OPD consultation charges posted."))
             elif action == "cancel":
@@ -361,23 +362,66 @@ class ReceiptView(
         )
 
 
+class BillInvoiceView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
+    """Printable invoice (HTML with a print button and PDF download link)."""
+
+    permission_required = VIEW_BILL
+
+    def get(self, request, *args, **kwargs):
+        bill = _get_bill(kwargs["pk"])
+        return render(
+            request,
+            "billing/invoice.html",
+            {
+                "bill": bill,
+                "items": bill.items.all(),
+                "hospital": HospitalProfile.load(),
+                "pdf_mode": False,
+            },
+        )
+
+
+class BillInvoicePdfView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
+    permission_required = VIEW_BILL
+
+    def get(self, request, *args, **kwargs):
+        from django.template.loader import render_to_string
+
+        from core.pdf import pdf_response
+
+        bill = _get_bill(kwargs["pk"])
+        html = render_to_string(
+            "billing/invoice.html",
+            {
+                "bill": bill,
+                "items": bill.items.all(),
+                "hospital": HospitalProfile.load(),
+                "pdf_mode": True,
+            },
+            request=request,
+        )
+        return pdf_response(
+            html,
+            f"invoice-{bill.bill_no}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse("billing:bill_invoice", kwargs={"pk": bill.pk}),
+        )
+
+
 class ReceiptPdfView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
     permission_required = VIEW_PAYMENT
 
     def get(self, request, *args, **kwargs):
-        from django.http import HttpResponse
         from django.template.loader import render_to_string
+
+        from core.pdf import pdf_response
 
         payment = get_object_or_404(
             Payment.objects.select_related("bill__patient", "receipt", "received_by"),
             pk=kwargs["pk"],
         )
-        try:
-            from weasyprint import HTML
-        except ImportError:  # pragma: no cover
-            return redirect("billing:receipt", pk=payment.pk)
         html = render_to_string(
-            "billing/receipt.html",
+            "billing/receipt_pdf.html",
             {
                 "payment": payment,
                 "receipt": getattr(payment, "receipt", None),
@@ -387,10 +431,12 @@ class ReceiptPdfView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
             },
             request=request,
         )
-        pdf = HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = f'inline; filename="receipt-{payment.pk}.pdf"'
-        return response
+        return pdf_response(
+            html,
+            f"receipt-{payment.pk}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse("billing:receipt", kwargs={"pk": payment.pk}),
+        )
 
 
 # ---------------------------------------------------------------------------

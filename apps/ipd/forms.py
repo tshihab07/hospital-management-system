@@ -63,6 +63,17 @@ class AdmissionForm(StyledFormMixin, forms.Form):
     )
 
 
+class AdmissionDecisionForm(StyledFormMixin, forms.Form):
+    """Reason captured when rejecting or cancelling an admission advice."""
+
+    reason = forms.CharField(
+        required=False,
+        max_length=255,
+        label=_("Reason"),
+        widget=forms.TextInput(attrs={"placeholder": _("Reason (optional for cancel)")}),
+    )
+
+
 class BedAllocateForm(StyledFormMixin, forms.Form):
     bed = forms.ModelChoiceField(
         queryset=Bed.objects.filter(

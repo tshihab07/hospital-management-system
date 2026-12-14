@@ -46,6 +46,78 @@ def test_duplicate_active_admission_raises():
         )
 
 
+def test_approve_then_allocate_bed():
+    admission = make_admission()
+    services.approve_admission(admission=admission)
+    assert admission.status == AdmissionStatus.APPROVED
+    services.allocate_bed(admission=admission, bed=make_bed())
+    assert admission.status == AdmissionStatus.ADMITTED
+
+
+def test_reject_requested_admission_unblocks_patient():
+    admission = make_admission()
+    services.reject_admission(admission=admission, reason="Not clinically indicated")
+    assert admission.status == AdmissionStatus.CANCELLED
+    assert admission.cancelled_at is not None
+    assert admission.cancel_reason == "Not clinically indicated"
+    # The patient can be admitted again: no active row blocks the constraint.
+    again = make_admission(patient=admission.patient, doctor=admission.doctor)
+    assert again.status == AdmissionStatus.REQUESTED
+
+
+def test_cancel_approved_admission_releases_bed_if_any():
+    admission = make_admission()
+    services.approve_admission(admission=admission)
+    bed = make_bed()
+    services.cancel_admission(admission=admission, reason="Patient declined")
+    assert admission.status == AdmissionStatus.CANCELLED
+    assert admission.bed_id is None
+    bed.refresh_from_db()
+    assert bed.status == BedStatus.AVAILABLE
+
+
+def test_reject_admitted_admission_is_blocked():
+    admission = _admitted()
+    with pytest.raises(ValueError):
+        services.reject_admission(admission=admission, reason="Nope")
+    with pytest.raises(ValueError):
+        services.cancel_admission(admission=admission, reason="Nope")
+
+
+def test_sync_bed_catalogue_upserts_without_touching_status():
+    from apps.masters.models import Bed as MasterBed
+    from apps.masters.models import BedType, Ward as MasterWard
+
+    master_ward = MasterWard.objects.create(
+        name="Sync Ward", code="SYNC-W", type="icu", floor=3
+    )
+    bed_type = BedType.objects.create(name="Sync ICU", daily_rate=Decimal("1500"))
+    master_bed = MasterBed.objects.create(
+        ward=master_ward, bed_no="S-01", bed_type=bed_type
+    )
+
+    first = services.sync_bed_catalogue()
+    assert first["wards_created"] == 1
+    assert first["beds_created"] == 1
+
+    ward = services.Ward.objects.get(master_ward=master_ward)
+    bed = services.Bed.objects.get(master_bed=master_bed)
+    assert ward.ward_type == "icu"
+    assert bed.daily_rate == Decimal("1500.00")
+
+    bed.status = BedStatus.OCCUPIED
+    bed.save(update_fields=["status"])
+    master_bed.bed_no = "S-02"
+    master_bed.save(update_fields=["bed_no"])
+
+    second = services.sync_bed_catalogue()
+    assert second["beds_created"] == 0
+    assert second["beds_updated"] == 1
+    bed.refresh_from_db()
+    assert bed.bed_no == "S-02"
+    assert bed.status == BedStatus.OCCUPIED
+
+
 def test_allocate_bed_transition_and_occupancy():
     admission = _admitted()
     assert admission.ip_number.startswith("IP-")

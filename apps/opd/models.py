@@ -118,8 +118,27 @@ class AvailabilitySlot(TimeStampedModel):
         return f"{self.doctor} {self.get_weekday_display()} {self.start_time:%H:%M}–{self.end_time:%H:%M}"
 
     def clean(self) -> None:
+        super().clean()
         if self.end_time and self.start_time and self.end_time <= self.start_time:
             raise ValidationError(_("End time must be after start time."))
+        if (
+            self.doctor_id
+            and self.weekday is not None
+            and self.start_time
+            and self.end_time
+        ):
+            overlap = AvailabilitySlot.objects.filter(
+                doctor_id=self.doctor_id,
+                weekday=self.weekday,
+                start_time__lt=self.end_time,
+                end_time__gt=self.start_time,
+            )
+            if self.pk:
+                overlap = overlap.exclude(pk=self.pk)
+            if overlap.exists():
+                raise ValidationError(
+                    _("This block overlaps an existing availability block.")
+                )
 
     @property
     def label(self) -> str:

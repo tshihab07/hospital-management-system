@@ -174,7 +174,9 @@ class Patient(SoftDeleteModel):
         on_delete=models.SET_NULL,
         related_name="patient_profile",
         verbose_name=_("portal account"),
-        help_text=_("Portal account stub — reserved for Phase 15."),
+        help_text=_(
+            "Patient-portal login. Create or reset it from the patient profile."
+        ),
     )
 
     class Meta(SoftDeleteModel.Meta):

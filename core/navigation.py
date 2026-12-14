@@ -34,6 +34,11 @@ NAV_SECTIONS: list[dict] = [
             },
             {"label": "OPD Queue", "url": "opd:queue", "icon": "list-ordered"},
             {"label": "Doctors", "url": "opd:doctor_list", "icon": "stethoscope"},
+            {
+                "label": "Patient Portal",
+                "url": "portal:login",
+                "icon": "smartphone",
+            },
         ],
     },
     {

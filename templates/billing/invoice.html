@@ -1,0 +1,132 @@
+{% load i18n ihms_tags %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% trans "Invoice" %} {{ bill.bill_no }}</title>
+  <style>
+    @page { size: A4; margin: 16mm 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1f2937; font-size: 12px; margin: 0; }
+    table { border-collapse: collapse; width: 100%; }
+    .header { border-bottom: 2px solid #0D9488; padding-bottom: 10px; margin-bottom: 4px; }
+    .header td { vertical-align: top; padding: 0; }
+    .hospital h1 { font-size: 20px; margin: 0 0 4px; color: #0F766E; }
+    .hospital p { margin: 0; color: #64748b; }
+    .logo { height: 56px; }
+    .title { text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 2px; margin: 14px 0; text-transform: uppercase; color: #0f172a; }
+    .meta { margin-bottom: 12px; }
+    .meta td { width: 50%; vertical-align: top; padding: 0 5px 0 0; }
+    .meta td + td { padding: 0 0 0 5px; }
+    .box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; background-color: #f8fafc; }
+    .box p { margin: 2px 0; }
+    .label { color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+    .items th { background-color: #f1f5f9; text-align: left; padding: 7px 8px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; border-bottom: 1px solid #cbd5e1; }
+    .items td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+    .items .right { text-align: right; }
+    .summary { width: 55%; margin-left: 45%; margin-top: 8px; }
+    .summary td { padding: 5px 8px; }
+    .summary .right { text-align: right; }
+    .summary .total td { border-top: 2px solid #cbd5e1; font-size: 14px; font-weight: 700; color: #0f172a; }
+    .words { margin-top: 12px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; background-color: #f8fafc; }
+    .sign { margin-top: 48px; font-size: 11px; color: #475569; }
+    .sign td { border-top: 1px solid #94a3b8; padding-top: 4px; width: 40%; text-align: center; }
+    .footer { margin-top: 28px; text-align: center; color: #94a3b8; font-size: 10px; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+    .no-print { text-align: right; margin-bottom: 10px; }
+    .no-print button, .no-print a { padding: 8px 16px; background-color: #0D9488; color: #fff; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-block; margin-left: 6px; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  {% if not pdf_mode %}
+  <div class="no-print">
+    <a href="{% url 'billing:bill_invoice_pdf' bill.pk %}">{% trans "Download PDF" %}</a>
+    <button onclick="window.print()">{% trans "Print" %}</button>
+  </div>
+  {% endif %}
+
+  <table class="header">
+    <tr>
+      <td class="hospital">
+        <h1>{{ hospital.name_en|default:"Hospital" }}</h1>
+        <p>{{ hospital.address }}{% if hospital.city %}, {{ hospital.city }}{% endif %}</p>
+        <p>{% if hospital.phone %}{% trans "Phone" %}: {{ hospital.phone }}{% endif %}{% if hospital.email %} · {{ hospital.email }}{% endif %}</p>
+        {% if hospital.vat_reg_no %}<p>{% trans "VAT Reg." %}: {{ hospital.vat_reg_no }}{% if hospital.bin_no %} · {% trans "BIN" %}: {{ hospital.bin_no }}{% endif %}</p>{% endif %}
+      </td>
+      <td style="text-align:right;width:90px;">{% if hospital.logo %}<img class="logo" src="{{ hospital.logo.url }}" alt="logo">{% endif %}</td>
+    </tr>
+  </table>
+
+  <div class="title">{% trans "Invoice" %}</div>
+
+  <table class="meta">
+    <tr>
+      <td>
+        <div class="box">
+          <p class="label">{% trans "Billed to" %}</p>
+          <p><strong>{{ bill.patient.display_name }}</strong></p>
+          <p>{% trans "UHID" %}: {{ bill.patient.uhid }}</p>
+          {% if bill.patient.phone %}<p>{% trans "Phone" %}: {{ bill.patient.phone }}</p>{% endif %}
+          {% if bill.patient.address %}<p>{{ bill.patient.address }}</p>{% endif %}
+        </div>
+      </td>
+      <td>
+        <div class="box">
+          <p class="label">{% trans "Invoice details" %}</p>
+          <p><strong>{{ bill.bill_no }}</strong></p>
+          <p>{% trans "Type" %}: {{ bill.get_bill_type_display }}</p>
+          <p>{% trans "Date" %}: {{ bill.created_at|ihms_date }}</p>
+          <p>{% trans "Status" %}: {{ bill.get_status_display }}</p>
+          {% if bill.admission %}<p>{% trans "Admission" %}: {{ bill.admission.ip_number }}</p>{% endif %}
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width:44%;">{% trans "Description" %}</th>
+        <th style="width:18%;">{% trans "Type" %}</th>
+        <th class="right" style="width:10%;">{% trans "Qty" %}</th>
+        <th class="right" style="width:14%;">{% trans "Unit price" %}</th>
+        <th class="right" style="width:14%;">{% trans "Amount" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ item.description }}</td>
+        <td>{{ item.get_item_type_display }}</td>
+        <td class="right">{{ item.quantity }}</td>
+        <td class="right">{{ item.unit_price|bdt_pdf }}</td>
+        <td class="right">{{ item.amount|bdt_pdf }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">{% trans "No charges posted yet." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="summary">
+    <tbody>
+      <tr><td>{% trans "Subtotal" %}</td><td class="right">{{ bill.subtotal|bdt_pdf }}</td></tr>
+      <tr><td>{% trans "Discount" %}</td><td class="right">- {{ bill.discount|bdt_pdf }}</td></tr>
+      <tr><td>{% trans "VAT" %} ({{ bill.vat_rate }}%)</td><td class="right">{{ bill.vat|bdt_pdf }}</td></tr>
+      <tr class="total"><td>{% trans "Total" %}</td><td class="right">{{ bill.total|bdt_pdf }}</td></tr>
+      <tr><td>{% trans "Paid" %}</td><td class="right">{{ bill.paid_amount|bdt_pdf }}</td></tr>
+      <tr><td><strong>{% trans "Balance due" %}</strong></td><td class="right"><strong>{{ bill.due_amount|bdt_pdf }}</strong></td></tr>
+    </tbody>
+  </table>
+
+  <div class="words"><span class="label">{% trans "Amount in words" %}</span><br><strong>{{ bill.total|bdt_words }}</strong></div>
+
+  <table class="sign">
+    <tr>
+      <td>{% trans "Patient / guardian" %}</td>
+      <td>{% trans "Authorised signatory" %}</td>
+    </tr>
+  </table>
+
+  <div class="footer">{% if hospital.footer_note %}{{ hospital.footer_note }} · {% endif %}{% trans "This is a computer-generated invoice." %}</div>
+</body>
+</html>

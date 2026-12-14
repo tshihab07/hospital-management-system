@@ -1,7 +1,7 @@
 # Runtime dependencies for the deployed app. Vercel's Python builder discovers
 # pyproject.toml first, so this list (not requirements.txt) is what gets installed
-# there. requirements.txt remains the local/dev list and adds QA tooling plus
-# WeasyPrint (PDF rendering needs native libraries that Vercel does not provide).
+# there. PDF generation uses xhtml2pdf, a pure-Python renderer that needs no
+# native libraries (WeasyPrint's Pango/Cairo stack is unavailable on Vercel).
 [project]
 name = "ihms"
 version = "0.0.0"
@@ -16,6 +16,7 @@ dependencies = [
     "django-axes==6.5.1",
     "sentry-sdk==2.19.2",
     "openpyxl==3.1.5",
+    "xhtml2pdf==0.2.17",
     "whitenoise==6.8.2",
     "gunicorn==23.0.0",
     "django-widget-tweaks==1.5.0",

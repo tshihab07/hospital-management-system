@@ -12,16 +12,20 @@ mirroring the sandbox payment gateway.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import secrets
+from urllib import request as urlrequest
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import F
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from django.utils.translation import gettext as _
 
 from apps.patients import services as patient_services
@@ -34,6 +38,8 @@ from .models import (
     NotificationPreference,
     PatientPortalLog,
     PortalAction,
+    PortalMessage,
+    PortalMessageKind,
     PortalVerification,
     VerificationChannel,
 )
@@ -270,6 +276,211 @@ def resend_portal_verification(*, user, request=None) -> tuple[PortalVerificatio
     if user.is_active:
         raise ValueError(_("This account is already verified."))
     return _issue_verification(patient, user, request=request)
+
+
+# ---------------------------------------------------------------------------
+# Staff provisioning & messages
+# ---------------------------------------------------------------------------
+def _portal_login_url(request=None) -> str:
+    path = reverse("portal:login")
+    if request is not None:
+        return request.build_absolute_uri(path)
+    return f"{getattr(settings, 'SITE_URL', '').rstrip('/')}{path}"
+
+
+def _send_sms(phone: str, message: str) -> bool:
+    """Send an SMS through the optional HTTP provider slot.
+
+    Returns ``True`` only when a provider is configured and accepted the
+    message. Without credentials the message is logged (in-app/console
+    fallback) so the rest of the flow keeps working.
+    """
+    url = getattr(settings, "PORTAL_SMS_API_URL", "") or ""
+    api_key = getattr(settings, "PORTAL_SMS_API_KEY", "") or ""
+    backend = getattr(settings, "PORTAL_SMS_BACKEND", "") or ""
+    if not (backend and url and api_key and phone):
+        logger.info("Portal SMS (no provider configured) to %s: %s", phone, message)
+        return False
+    payload = {
+        "api_key": api_key,
+        "sender_id": getattr(settings, "PORTAL_SMS_SENDER_ID", ""),
+        "to": phone,
+        "message": message,
+    }
+    try:
+        req = urlrequest.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlrequest.urlopen(req, timeout=8) as response:  # noqa: S310
+            return 200 <= response.status < 300
+    except Exception:  # noqa: BLE001 - delivery must never break the workflow
+        logger.exception("Portal SMS delivery failed to %s", phone)
+        return False
+
+
+@transaction.atomic
+def send_portal_message(
+    *,
+    patient: Patient,
+    subject: str,
+    body: str,
+    kind: str = PortalMessageKind.GENERAL,
+    actor=None,
+    request=None,
+    deliver: bool = True,
+) -> PortalMessage:
+    """Record an in-app message and optionally deliver it by email/SMS."""
+    message = PortalMessage.objects.create(
+        patient=patient,
+        kind=kind,
+        subject=subject.strip()[:150],
+        body=body.strip(),
+        created_by=actor if getattr(actor, "pk", None) else None,
+    )
+    if deliver:
+        preference, _ = NotificationPreference.objects.get_or_create(patient=patient)
+        email = (patient.email or "").strip()
+        if preference.email_enabled and email:
+            try:
+                send_mail(
+                    subject=subject,
+                    message=body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[email],
+                    fail_silently=False,
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception("Portal email delivery failed for patient %s", patient.pk)
+            else:
+                message.email_sent = True
+        if preference.sms_enabled and _send_sms(patient.phone, f"{subject}\n{body}"):
+            message.sms_sent = True
+        if message.email_sent or message.sms_sent:
+            message.save(update_fields=["email_sent", "sms_sent", "updated_at"])
+    log_action(
+        AuditAction.CREATE,
+        instance=message,
+        changes=model_to_dict_safe(message),
+        user=actor,
+        request=request,
+    )
+    log_portal_action(
+        patient,
+        PortalAction.NOTIFICATIONS,
+        request=request,
+        detail=f"message:{message.pk}",
+    )
+    return message
+
+
+@transaction.atomic
+def provision_portal_account(
+    *, patient: Patient, actor=None, request=None, reset: bool = False
+):
+    """Create (or reset) a portal login for a patient at the front desk.
+
+    Returns ``(user, temporary_password)``. The password is never stored in
+    plain text: it is returned once so the view can print a credential slip.
+    """
+    existing = Patient.objects.filter(portal_user__isnull=False, pk=patient.pk).first()
+    user = patient.portal_user if existing is not None else None
+
+    if user is not None and not reset:
+        raise ValueError(_("This patient already has a portal account."))
+    if user is None and reset:
+        raise ValueError(_("This patient does not have a portal account yet."))
+
+    password = get_random_string(10)
+    username = (patient.uhid or "").strip()
+    if not username:
+        raise ValueError(_("The patient has no UHID to use as a username."))
+
+    if user is None:
+        candidate = User.objects.filter(username__iexact=username).first()
+        if candidate is not None:
+            linked = Patient.objects.filter(portal_user=candidate).first()
+            if linked is not None and linked.pk != patient.pk:
+                raise ValueError(
+                    _("That username is already linked to another patient.")
+                )
+            if candidate.is_staff or candidate.is_superuser:
+                raise ValueError(_("That username belongs to a staff account."))
+            user = candidate
+        else:
+            user = User(username=username)
+        user.email = (patient.email or "").strip()
+        user.phone = patient.phone
+        user.full_name_en = patient.full_name_en
+        user.full_name_bn = patient.full_name_bn
+        user.is_active = True
+        user.is_staff = False
+        user.set_password(password)
+        user.full_clean(exclude=["password"])
+        user.save()
+        patient.portal_user = user
+        patient.save(update_fields=["portal_user", "updated_at"])
+        action = _("Portal account created")
+    else:
+        user.email = (patient.email or "").strip()
+        user.phone = patient.phone
+        user.is_active = True
+        user.set_password(password)
+        user.save(update_fields=["email", "phone", "is_active", "password", "updated_at"])
+        action = _("Portal password reset")
+
+    login_url = _portal_login_url(request)
+    send_portal_message(
+        patient=patient,
+        kind=PortalMessageKind.ACCOUNT,
+        subject=action,
+        body=_(
+            "Your patient portal account is ready. Username: %(username)s. "
+            "Sign in at %(url)s using the temporary password given to you at "
+            "the hospital. Please change it after signing in."
+        )
+        % {"username": username, "url": login_url},
+        actor=actor,
+        request=request,
+        deliver=False,
+    )
+    log_action(
+        AuditAction.UPDATE if reset else AuditAction.CREATE,
+        instance=user,
+        changes={"portal": True, "patient": patient.uhid, "reset": reset},
+        user=actor,
+        request=request,
+    )
+    log_portal_action(
+        patient,
+        PortalAction.REGISTER,
+        request=request,
+        detail="reset" if reset else "staff-provisioned",
+    )
+    return user, password
+
+
+def portal_messages(patient, *, limit: int | None = None):
+    qs = PortalMessage.objects.filter(patient=patient).select_related("created_by")
+    return qs[:limit] if limit else qs
+
+
+def unread_portal_messages(patient, *, limit: int = 5):
+    return PortalMessage.objects.filter(patient=patient, is_read=False)[:limit]
+
+
+@transaction.atomic
+def mark_portal_messages_read(*, patient: Patient, request=None) -> int:
+    count = PortalMessage.objects.filter(patient=patient, is_read=False).update(
+        is_read=True, read_at=timezone.now(), updated_at=timezone.now()
+    )
+    if count:
+        log_portal_action(
+            patient, PortalAction.NOTIFICATIONS, request=request, detail="read-all"
+        )
+    return count
 
 
 # ---------------------------------------------------------------------------

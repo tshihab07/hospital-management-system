@@ -11,6 +11,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import View
 from django.views.generic.base import TemplateResponseMixin
@@ -354,15 +355,13 @@ class ReportPdfView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
     permission_required = "lab.view_labreport"
 
     def get(self, request, *args, **kwargs):
+        from core.pdf import pdf_response
+
         order = _order(kwargs["pk"])
         report = getattr(order, "report", None)
         if report is None:
             messages.info(request, _("No report generated yet."))
             return redirect("lab:order_detail", pk=order.pk)
-        try:
-            from weasyprint import HTML
-        except ImportError:  # pragma: no cover - defensive
-            return redirect("lab:report_detail", pk=order.pk)
         context = {
             "order": order,
             "report": report,
@@ -371,11 +370,12 @@ class ReportPdfView(IHMSLoginRequiredMixin, IHMSPermissionRequiredMixin, View):
             "pdf_mode": True,
         }
         html = render_to_string("lab/report_pdf.html", context, request=request)
-        pdf = HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
-        response = HttpResponse(pdf, content_type="application/pdf")
-        filename = f"report-{report.report_no}.pdf"
-        response["Content-Disposition"] = f'inline; filename="{filename}"'
-        return response
+        return pdf_response(
+            html,
+            f"report-{report.report_no}.pdf",
+            base_url=request.build_absolute_uri("/"),
+            fallback_url=reverse("lab:report_detail", kwargs={"pk": order.pk}),
+        )
 
 
 # ---------------------------------------------------------------------------

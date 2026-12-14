@@ -88,3 +88,15 @@ def test_permission_required(client, django_user_model):
     client.force_login(user)
     resp = client.get(reverse("billing:bill_list"))
     assert resp.status_code == 403
+
+
+def test_invoice_html_and_pdf_render(client_logged):
+    bill = factories.make_charged_bill(amount="250.00")
+    html = client_logged.get(reverse("billing:bill_invoice", args=[bill.pk]))
+    assert html.status_code == 200
+    assert bill.bill_no.encode() in html.content
+
+    pdf = client_logged.get(reverse("billing:bill_invoice_pdf", args=[bill.pk]))
+    assert pdf.status_code == 200
+    assert pdf["Content-Type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF")

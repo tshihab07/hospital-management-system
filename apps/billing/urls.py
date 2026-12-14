@@ -18,6 +18,16 @@ urlpatterns = [
     path("bills/new/", views.BillCreateView.as_view(), name="bill_create"),
     path("bills/<int:pk>/", views.BillDetailView.as_view(), name="bill_detail"),
     path(
+        "bills/<int:pk>/invoice/",
+        views.BillInvoiceView.as_view(),
+        name="bill_invoice",
+    ),
+    path(
+        "bills/<int:pk>/invoice/pdf/",
+        views.BillInvoicePdfView.as_view(),
+        name="bill_invoice_pdf",
+    ),
+    path(
         "bills/<int:pk>/pay/",
         views.PaymentCreateView.as_view(),
         name="payment_create",

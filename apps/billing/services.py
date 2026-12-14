@@ -693,11 +693,15 @@ def post_ipd_charges(admission, *, actor=None, request=None) -> Bill:
 
 
 @transaction.atomic
-def post_lab_charges(patient, *, actor=None, request=None) -> Bill:
-    """Post unbilled :class:`~apps.lab.models.LabCharge` rows for a patient."""
+def post_lab_charges(patient, *, bill=None, actor=None, request=None) -> Bill:
+    """Post unbilled :class:`~apps.lab.models.LabCharge` rows for a patient.
+
+    ``bill`` targets a specific invoice (e.g. the IPD bill the user is viewing);
+    when omitted the patient's open OPD bill is used.
+    """
     from apps.lab.models import LabCharge
 
-    bill = get_or_create_open_bill(patient, bill_type=BillType.OPD, actor=actor)
+    bill = bill or get_or_create_open_bill(patient, bill_type=BillType.OPD, actor=actor)
     charges = LabCharge.objects.filter(
         order__patient=patient, is_billed=False
     ).select_related("test", "order")
@@ -719,11 +723,11 @@ def post_lab_charges(patient, *, actor=None, request=None) -> Bill:
 
 
 @transaction.atomic
-def post_pharmacy_charges(patient, *, actor=None, request=None) -> Bill:
+def post_pharmacy_charges(patient, *, bill=None, actor=None, request=None) -> Bill:
     """Post unbilled pharmacy dispense records for a patient."""
     from apps.pharmacy.models import DispenseRecord
 
-    bill = get_or_create_open_bill(patient, bill_type=BillType.OPD, actor=actor)
+    bill = bill or get_or_create_open_bill(patient, bill_type=BillType.OPD, actor=actor)
     dispenses = DispenseRecord.objects.filter(
         patient=patient, is_billed=False
     ).prefetch_related("items__drug")
@@ -746,11 +750,11 @@ def post_pharmacy_charges(patient, *, actor=None, request=None) -> Bill:
 
 
 @transaction.atomic
-def post_ot_charges(patient, *, actor=None, request=None) -> Bill:
+def post_ot_charges(patient, *, bill=None, actor=None, request=None) -> Bill:
     """Post unbilled OT implants and consumables for a patient."""
     from apps.ot.models import Implant, SurgeryConsumable
 
-    bill = get_or_create_open_bill(patient, bill_type=BillType.OPD, actor=actor)
+    bill = bill or get_or_create_open_bill(patient, bill_type=BillType.OPD, actor=actor)
     for implant in Implant.objects.filter(patient=patient, is_billed=False):
         post_charge(
             bill,
@@ -785,7 +789,7 @@ def post_ot_charges(patient, *, actor=None, request=None) -> Bill:
 
 
 @transaction.atomic
-def post_opd_charges(patient, *, actor=None, request=None) -> Bill:
+def post_opd_charges(patient, *, bill=None, actor=None, request=None) -> Bill:
     """Post completed OPD consultation fees to the patient's bill.
 
     Idempotent: an appointment is billed at most once, tracked by a
@@ -794,7 +798,9 @@ def post_opd_charges(patient, *, actor=None, request=None) -> Bill:
     """
     from apps.opd.models import Appointment, AppointmentStatus
 
-    bill = get_or_create_open_bill(patient, bill_type=BillType.OPD, actor=actor)
+    bill = bill or get_or_create_open_bill(
+        patient, bill_type=BillType.OPD, actor=actor
+    )
     appointments = Appointment.objects.filter(
         patient=patient, status=AppointmentStatus.COMPLETED
     ).select_related("doctor")

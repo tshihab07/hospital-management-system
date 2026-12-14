@@ -165,3 +165,40 @@ def test_merge_requires_custom_perm(client):
     assert response.status_code == 302
     duplicate.refresh_from_db()
     assert duplicate.is_deleted is True
+
+
+def test_portal_provision_shows_one_time_credential_and_message(admin):
+    from apps.portal.models import PortalMessage
+
+    patient = _register()
+    response = admin.post(
+        reverse("patients:portal_provision", args=[patient.pk]), follow=True
+    )
+    assert response.status_code == 200
+    patient.refresh_from_db()
+    assert patient.portal_user_id is not None
+    # Slip is rendered once and the password never persisted in the message.
+    assert b"portal-credential-slip" in response.content
+    message = PortalMessage.objects.get(patient=patient)
+    assert patient.portal_user.username in message.body
+    assert "Temporary password" not in message.body
+
+    # A second visit does not re-render the slip.
+    again = admin.get(reverse("patients:detail", args=[patient.pk]))
+    assert b"portal-credential-slip" not in again.content
+
+
+def test_staff_can_send_portal_message(admin):
+    from apps.portal.models import PortalMessage
+
+    patient = _register()
+    response = admin.post(
+        reverse("patients:portal_message", args=[patient.pk]),
+        {
+            "kind": "general",
+            "subject": "Please visit",
+            "body": "Your follow-up is due next week.",
+        },
+    )
+    assert response.status_code == 302
+    assert PortalMessage.objects.filter(patient=patient).count() == 1
